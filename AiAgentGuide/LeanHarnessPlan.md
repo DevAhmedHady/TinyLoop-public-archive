@@ -1,8 +1,8 @@
 # Lean local coding-agent harness derived from DeepSeek Harness (dsh): engineering plan
 
-Status: plan only, nothing built. Date: 2026-12-14.
+Status: scaffolding started (T0.1 done 2026-12-14). Date: 2026-12-14.
 Upstream examined: `/home/claude/deepseek-ai/deepseek-harness`, commit `5cbf6b8d` (version `0.3.0-rc.2`, MIT), read-only.
-Working name for the new tool in this document: **`lean`** (placeholder).
+Working name for the new tool in this document: **TinyLoop** (npm package/CLI `tinyloop`, status folder `.tinyloop/`). The plan text below uses `lean` throughout.
 
 ---
 

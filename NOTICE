@@ -1,0 +1,9 @@
+TinyLoop is a lean local coding-agent harness for the NInfer server, built
+according to the plan in AiAgentGuide/LeanHarnessPlan.md.
+
+This repository also contains the deepseek-harness reference tree
+(https://github.com/deepseek-ai/deepseek-harness, commit 5cbf6b8d, MIT License,
+Copyright 2026 DeepSeek), kept as read-only reference, plus code derived from
+it: modules copied under third_party/dsh/ are pinned to that commit.
+
+See LICENSE for the full MIT text.

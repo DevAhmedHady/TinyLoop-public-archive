@@ -60,3 +60,6 @@ native/system/test/bin/
 
 # TinyLoop: per-session agent notes (AiAgentGuide/README.md)
 /AiAgentGuide/SessionNotes/
+
+# TinyLoop harness status directory (runs, transcripts)
+/.tinyloop/

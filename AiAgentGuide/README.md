@@ -8,12 +8,13 @@ The canonical guide for AI agents working in TinyLoop. It exists to save tokens:
 
 TinyLoop starts from DeepSeek Harness (dsh): an all-plugin TypeScript agent harness on the vendored Cordis framework, 8,051 `.ts` files in 473 workspace packages. The goal is **not** to maintain dsh. It is to build a lean harness for a local model, with a startup overhead near 760 tokens, a byte-stable request prefix, capped tool output, and a plan executor that runs Claude's plans one step per fresh conversation.
 
-**Status (2026-12-14):** plan stage. Nothing is built. The plan recommends writing a new minimal harness (about 2,500 lines) and using dsh as a reference and a source of two MIT modules, not forking the whole monorepo. Where the new code lives inside this repository is an open decision (see `LeanHarnessPlan.md` §4 and §8).
+**Status (2026-12-14):** scaffolding started. Progress is tracked in `Milestones.md`. The plan recommends writing a new minimal harness (about 2,500 lines) and using dsh as a reference and a source of two MIT modules, not forking the whole monorepo. The new code lives at the root of this repository (decided 2026-12-14); the tool is named **TinyLoop** (npm package/CLI `tinyloop`). The dsh tree here is reference only.
 
 ## Routing — what to read for each task
 
 | If you are working on... | Read these first |
 |---|---|
+| **"Work on the next task"**, task status, what is done or blocked | `Milestones.md`: do the task under NEXT TASK, then update its status and the pointer as the file says |
 | Direction, decisions, scope, roadmap, acceptance numbers | `LeanHarnessPlan.md` (also published as the Claude Doc "Lean local coding-agent harness plan") |
 | Finding where a dsh subsystem lives (loop, system prompt, tools, compaction, providers, output caps, sub-agents, MCP, profiles) | `RepoMap.md`, then the one package README it names |
 | The local model server: endpoint, model, context and cache limits, how to read its logs, measured speeds | `LocalSetup.md` |
@@ -30,6 +31,7 @@ TinyLoop starts from DeepSeek Harness (dsh): an all-plugin TypeScript agent harn
 | Path | Holds |
 |---|---|
 | `README.md` | This routing file |
+| `Milestones.md` | Execution tracker: milestones, tasks with IDs and statuses, NEXT TASK pointer, open decisions |
 | `LeanHarnessPlan.md` | The engineering plan: decisions, measurements, keep/remove table, executor design, benchmark, roadmap |
 | `RepoMap.md` | Where things are in dsh, and what to skip |
 | `LocalSetup.md` | The NInfer server and the developer's machine |
