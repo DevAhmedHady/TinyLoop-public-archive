@@ -2,11 +2,12 @@
  * Sidebar top (Chat Redesign): the round New session button, the search box
  * (Ctrl K), the Chats / Plans / History switch and the section under it.
  *
- * Chats keeps the stock Workspace list (and the Projects row) below a RUNNING
- * group; Plans and History replace the list. The section under the switch is
- * the keyed slot `tinyloop.sidebar.section` (key = tab id), so another
- * TinyLoop plugin, such as a Projects tree, can fill a tab; with no occupant
- * Chats shows the stock list and Plans/History show the views here.
+ * Chats is the design's flat list: RUNNING, the PROJECTS list, then TODAY and
+ * EARLIER. The stock Workspace tree and its panel rows (Projects, Automation
+ * tasks, More) sit one step away under "Folders, automation and more" (tab
+ * `folders`). Plans and History are TinyLoop's own lists. The section under
+ * the switch is the keyed slot `tinyloop.sidebar.section` (key = tab id), so
+ * another TinyLoop plugin can fill a tab; with no occupant the views here show.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -44,6 +45,8 @@ export interface SidebarInjected {
   openSession: (sessionId: string) => void
   openPlans: (runId: string | null) => void
   startChat: (workspaceId: string | undefined, prompt?: string) => void
+  /** Open the Projects page, on one project or on the list (null). */
+  openProject: (projectId: string | null) => void
 }
 
 type Props = InjectFace<SidebarInjected> & PropsRenderSlots<'tinyloop.sidebar.section'> & { wide: boolean; children?: ReactNode }
@@ -95,7 +98,11 @@ export function SidebarTop(props: Props) {
     ? <SearchResults {...props} query={query.trim()} />
     : renderSlot('tinyloop.sidebar.section', { query }, {
       entryKey: tab,
-      fallback: tab === 'plans' ? <PlansSection {...props} /> : tab === 'history' ? <HistorySection {...props} /> : <RunningSection {...props} />,
+      fallback: tab === 'plans'
+        ? <PlansSection {...props} />
+        : tab === 'history'
+          ? <HistorySection {...props} />
+          : tab === 'folders' ? <FoldersSection desk={desk} /> : <ChatsSection {...props} />,
     })
   return (
     <div className={css.sideTop}>
@@ -107,7 +114,7 @@ export function SidebarTop(props: Props) {
             key={item.id}
             type="button"
             role="tab"
-            aria-selected={tab === item.id}
+            aria-selected={tab === item.id || (item.id === 'chats' && tab === 'folders')}
             className={css.segTab}
             onClick={() => {
               desk.sidebarTab.set(item.id)
@@ -179,30 +186,106 @@ function useChats(props: Props) {
   }, [list, byId])
 }
 
-function RunningSection(props: Props) {
-  const chats = useChats(props).filter(chat => chat.row.running)
+function RunningGroup(props: Props & { chats: ReturnType<typeof useChats> }) {
+  const chats = props.chats
   const now = useNow(chats.length > 0)
   for (const chat of chats) if (!runningSince.has(chat.id)) runningSince.set(chat.id, Date.now())
   for (const id of runningSince.keys()) if (!chats.some(chat => chat.id === id)) runningSince.delete(id)
-  // An empty marker tells the stylesheet to keep the stock Workspace list visible.
+  if (chats.length === 0) return null
+  return (
+    <div className={css.group}>
+      <span className={css.groupLabel}>RUNNING</span>
+      {chats.map(chat => (
+        <RunningCard
+          key={chat.id}
+          {...props}
+          id={chat.id}
+          title={chat.row.displayTitle}
+          workspace={chat.workspace}
+          seconds={(now - (runningSince.get(chat.id) ?? now)) / 1000}
+        />
+      ))}
+    </div>
+  )
+}
+
+/** Chats: RUNNING, PROJECTS, then TODAY and EARLIER (archived chats are in History). */
+function ChatsSection(props: Props) {
+  const chats = useChats(props).filter(chat => !chat.archived)
+  const now = useNow(true, 60_000)
+  const today = new Date(now).setHours(0, 0, 0, 0)
+  const idle = chats.filter(chat => !chat.row.running)
+  const groups = [
+    { label: 'TODAY', items: idle.filter(chat => chat.row.updatedAt >= today) },
+    { label: 'EARLIER', items: idle.filter(chat => chat.row.updatedAt < today) },
+  ]
+  return (
+    <>
+      <RunningGroup {...props} chats={chats.filter(chat => chat.row.running)} />
+      <ProjectsGroup {...props} />
+      {chats.length === 0 && <div className={css.sideNote}>No chats yet. Pick a folder and start one.</div>}
+      {groups.filter(group => group.items.length > 0).map(group => (
+        <div key={group.label} className={css.group}>
+          <span className={css.groupLabel}>{group.label}</span>
+          {group.items.slice(0, 150).map(chat => (
+            <ChatRow key={chat.id} chat={chat} now={now} open={props.openSession} />
+          ))}
+        </div>
+      ))}
+      <button type="button" className={css.openPlan} onClick={() => { props.desk.sidebarTab.set('folders') }}>
+        Folders, automation and more
+      </button>
+    </>
+  )
+}
+
+/** The projects (pinned first, then the most recently used), each opening its page. */
+function ProjectsGroup(props: Props) {
+  const { panels, openProject } = props
+  const store = useCell(panels.projects)
+  const byId = useSource(props.sessions).byId
+  useEffect(() => { if (panels.projects.get() === null) void panels.loadProjects() }, [panels])
+  const projects = useMemo(() => {
+    const last = (ids: readonly string[]) => ids.reduce((max, id) => Math.max(max, byId[id]?.updatedAt ?? 0), 0)
+    return (store?.projects ?? [])
+      .map(project => ({
+        project,
+        last: last(project.sessionIds),
+        chats: project.sessionIds.filter(id => byId[id] !== undefined).length,
+      }))
+      .sort((a, b) => Number(b.project.pinned) - Number(a.project.pinned)
+        || b.last - a.last || a.project.name.localeCompare(b.project.name))
+  }, [store, byId])
+  return (
+    <div className={css.group}>
+      <span className={css.groupLabel}>
+        PROJECTS
+        <button type="button" className={css.groupAction} onClick={() => { openProject(null) }}>{projects.length === 0 ? 'New' : 'All'}</button>
+      </span>
+      {projects.length === 0 && <div className={css.sideNote}>Group chats, folders, instructions and files.</div>}
+      {projects.slice(0, 6).map(({ project, chats }) => (
+        <button key={project.id} type="button" className={css.sideItem} onClick={() => { openProject(project.id) }}>
+          <span className={css.sideItemTitle}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            </svg>
+            {project.pinned && <span className={css.pin} aria-label="Pinned">•</span>}
+            <span className={css.clip}>{project.name}</span>
+          </span>
+          <span className={css.sideItemMeta}>{chats} {chats === 1 ? 'chat' : 'chats'}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** The stock Workspace tree and panel rows, one step behind Chats. */
+function FoldersSection({ desk }: { desk: DeskData }) {
+  // The marker tells the stylesheet to keep the stock Workspace list visible.
   return (
     <>
       <span data-tl-stock-list="" hidden />
-      {chats.length > 0 && (
-        <div className={css.group}>
-          <span className={css.groupLabel}>RUNNING</span>
-          {chats.map(chat => (
-            <RunningCard
-              key={chat.id}
-              {...props}
-              id={chat.id}
-              title={chat.row.displayTitle}
-              workspace={chat.workspace}
-              seconds={(now - (runningSince.get(chat.id) ?? now)) / 1000}
-            />
-          ))}
-        </div>
-      )}
+      <button type="button" className={css.backLink} onClick={() => { desk.sidebarTab.set('chats') }}>‹ Chats</button>
     </>
   )
 }
@@ -214,7 +297,7 @@ function RunningCard({ panels, openSession, id, title, workspace, seconds }: Run
   const turn = data?.engine === true ? ` · turn ${data.stats.requests}` : ''
   return (
     <button type="button" className={css.runCard} onClick={() => { openSession(id) }}>
-      <span className={css.runTitle}><span className={css.pulseDot} />{title === '' ? 'New chat' : title}</span>
+      <span className={css.runTitle}><span className={css.pulseDot} /><span className={css.clip}>{title === '' ? 'New chat' : title}</span></span>
       <span className={css.runMeta}>{workspace}{turn} · {clock(Math.round(seconds))}</span>
       <span className={css.shimmer} aria-hidden="true" />
     </button>
@@ -250,7 +333,7 @@ function ChatRow({ chat, now, open }: { chat: ReturnType<typeof useChats>[number
   const onClick = useCallback(() => { open(chat.id) }, [open, chat.id])
   return (
     <button type="button" className={css.sideItem} onClick={onClick} data-archived={chat.archived ? '' : undefined}>
-      <span className={css.sideItemTitle}>{chat.row.running && <span className={css.pulseDot} />}{chat.row.displayTitle === '' ? 'New chat' : chat.row.displayTitle}</span>
+      <span className={css.sideItemTitle}>{chat.row.running && <span className={css.pulseDot} />}<span className={css.clip}>{chat.row.displayTitle === '' ? 'New chat' : chat.row.displayTitle}</span></span>
       <span className={css.sideItemMeta}>{chat.workspace}{chat.workspace === '' ? '' : ' · '}{ago(chat.row.updatedAt, now)}{chat.archived ? ' · archived' : ''}</span>
     </button>
   )

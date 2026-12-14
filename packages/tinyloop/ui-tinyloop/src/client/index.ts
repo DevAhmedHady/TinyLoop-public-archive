@@ -103,6 +103,10 @@ function registerPanels(ctx: Context): void {
       if (runId !== null) desk.selectedPlan.set(runId)
       ctx.layout.selectPanel(PLANS_PANEL as Parameters<typeof ctx.layout.selectPanel>[0])
     },
+    openProject: (projectId) => {
+      if (projectId !== null) panels.selectedProject.set(projectId)
+      ctx.layout.selectPanel(PROJECTS_PANEL as Parameters<typeof ctx.layout.selectPanel>[0])
+    },
   })
 
   registerProjects(ctx, panels)
@@ -145,7 +149,8 @@ function registerPanels(ctx: Context): void {
   ctx.slots.inject('conversation.hero.brand.mark', () => ctx.slots.register({ name: 'conversation.hero.brand.mark' }, NoMark))
 
   // Shipped pi-ai rows are keyed by their own row id; rows added in the app share the adapter's namespace.
-  for (const key of [NINFER_ROW, PI_AI_NS]) {
+  // DeepSeek's own provider rows (official API key) get the same key line and Add / Replace key button.
+  for (const key of [NINFER_ROW, PI_AI_NS, 'llm-deepseek', 'llm-deepseek-api-key']) {
     ctx.slots.inject('settings.models.provider-card', () => ctx.slots.register({
       name: 'settings.models.provider-card', key, inject: injected,
     }, NinferCardStatus))

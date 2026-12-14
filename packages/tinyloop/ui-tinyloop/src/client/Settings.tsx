@@ -62,7 +62,9 @@ function RouteExtras({ desk, provider, keyConfigured, isDefault }: RouteExtrasPr
     }, 120)
   }
   if (info === null) return <div ref={here} data-tl-route="" />
-  const host = info.baseUrl === null ? 'no base URL' : info.baseUrl.replace(/^https?:\/\//u, '')
+  // DeepSeek's own rows are not pi-ai routes: they have no base URL here, only the official endpoint.
+  const official = info.baseUrl === null && provider.includes('deepseek')
+  const host = info.baseUrl === null ? (official ? 'api.deepseek.com' : 'no base URL') : info.baseUrl.replace(/^https?:\/\//u, '')
   const key = info.local && !info.hasKey
     ? 'no key'
     : info.hasKey || keyConfigured
@@ -80,7 +82,9 @@ function RouteExtras({ desk, provider, keyConfigured, isDefault }: RouteExtrasPr
         )}
         {test === 'testing' && <span> · testing…</span>}
       </span>
-      <button type="button" className={rd.smallButton} disabled={test === 'testing'} onClick={() => { setTest('testing'); void desk.testRoute(provider).then(setTest) }}>Test</button>
+      {info.baseUrl !== null && (
+        <button type="button" className={rd.smallButton} disabled={test === 'testing'} onClick={() => { setTest('testing'); void desk.testRoute(provider).then(setTest) }}>Test</button>
+      )}
       {!info.local && <button type="button" className={rd.smallButton} onClick={edit}>{info.hasKey || keyConfigured ? 'Replace key' : 'Add key'}</button>}
     </div>
   )

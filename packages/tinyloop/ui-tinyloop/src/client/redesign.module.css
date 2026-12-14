@@ -30,6 +30,19 @@
 .group + .group { margin-top: 8px; }
 .groupLabel { padding: 4px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--tl-text-3); }
 .sideNote { padding: 4px 8px; font-size: 12px; color: var(--tl-text-3); }
+.groupLabel:has(.groupAction) { display: flex; align-items: center; justify-content: space-between; }
+.groupAction {
+  border: 0; background: transparent; padding: 0 2px; font: inherit; font-size: 11px; font-weight: 500; letter-spacing: 0;
+  color: var(--tl-accent); cursor: pointer;
+}
+.groupAction:hover { text-decoration: underline; }
+.pin { color: var(--tl-accent); font-weight: 700; }
+.sideItemTitle > svg { flex: none; color: var(--tl-text-3); }
+.backLink {
+  align-self: flex-start; margin: 4px 0; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--tl-text-2); font: inherit; font-size: 12px; cursor: pointer;
+}
+.backLink:hover { background: var(--tl-border-soft); color: var(--tl-text); }
 
 .runCard {
   position: relative; overflow: hidden; display: block; width: 100%; text-align: left; padding: 10px 12px 12px; box-sizing: border-box;
@@ -154,20 +167,26 @@ button.chip:disabled { color: var(--tl-text-3); cursor: default; }
 
 /* ---- New session ---- */
 .heroFolders { flex: 1 1 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
-.folderList { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
-.folder {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 14px; text-align: left; box-sizing: border-box;
-  border-radius: 14px; border: 0.5px solid var(--tl-border-soft); background: var(--tl-card); color: var(--tl-text); font: inherit; cursor: pointer;
-  transition: background-color 0.2s ease, transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.25s ease;
+.folderList {
+  display: flex; flex-direction: column; border-radius: 16px; border: 0.5px solid var(--tl-border-soft);
+  background: var(--tl-card); overflow: hidden;
 }
-.folder:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgb(0 0 0 / 0.2); }
-.folder[aria-current="true"] { border-color: color-mix(in srgb, var(--tl-accent) 60%, transparent); background: color-mix(in srgb, var(--tl-accent) 14%, var(--tl-card)); }
-.folderName { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
-.folderTitle { font-weight: 600; font-size: 13px; }
-.folderPath { font: 11px "SF Mono", ui-monospace, Consolas, monospace; color: var(--tl-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.folderGit { font: 11px "SF Mono", ui-monospace, Consolas, monospace; color: var(--tl-text-2); }
+.folder {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 11px 16px; text-align: left; box-sizing: border-box;
+  border: 0; background: transparent; color: var(--tl-text); font: inherit; cursor: pointer; transition: background-color 0.2s ease;
+}
+.folder + .folder { border-top: 0.5px solid var(--tl-border-soft); }
+.folder:hover { background: var(--tl-border-soft); }
+.folder[aria-current="true"] { background: color-mix(in srgb, var(--tl-accent) 10%, transparent); }
+.folder[data-add] { color: var(--tl-accent); }
+.folderIcon { flex: none; color: var(--tl-text-2); }
+.folder[aria-current="true"] .folderIcon { color: var(--tl-accent); }
+.folderPlus { flex: none; width: 16px; text-align: center; font-size: 18px; line-height: 1; }
+.folderTitle { flex: none; font-weight: 500; font-size: 13px; }
+.folderPath { flex: 1 1 auto; min-width: 0; font: 11px "SF Mono", ui-monospace, Consolas, monospace; color: var(--tl-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.folderGit { flex: none; font: 11px "SF Mono", ui-monospace, Consolas, monospace; color: var(--tl-text-2); }
 .folderGit[data-dirty] { color: var(--tl-orange-text); }
-.heroChips { display: flex; gap: 8px; align-items: center; }
+.folderCheck { flex: none; width: 14px; color: var(--tl-accent); font-weight: 700; text-align: center; }
 
 @keyframes tl-rise { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: none; } }
 @keyframes tl-spin { to { transform: rotate(360deg); } }
@@ -180,3 +199,8 @@ button.chip:disabled { color: var(--tl-text-3); cursor: default; }
   .folder, .segTab, .sideItem, .iconButton, .toolHead { transition: none !important; }
   .folder:hover { transform: none; }
 }
+
+/* The stock row centres its children; the section must not grow past it (long titles end in an ellipsis). */
+.sideTop { align-self: stretch; width: 100%; max-width: 100%; box-sizing: border-box; }
+.sideItem { overflow: hidden; }
+.clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

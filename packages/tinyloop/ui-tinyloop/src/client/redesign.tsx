@@ -13,7 +13,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-tool/client'
 import type { Panels } from './data.ts'
 import type { DeskData } from './desk.ts'
 import { EditToolRow, FollowUpHint, OpenInButtons, ReadToolRow, SearchToolRow, ShellToolRow, ThinkingChip } from './Chat.tsx'
-import { HeroFolders } from './Hero.tsx'
+import { AgentsChip, HeroFolders } from './Hero.tsx'
 import type { ProjectsInjected, Source } from './Projects.tsx'
 import { AboutIcon, AboutPage, KeyboardIcon, KeyboardPage, LimitsIcon, LimitsPage, ToolsIcon, ToolsPage } from './SettingsPages.tsx'
 import { SidebarTop } from './Sidebar.tsx'
@@ -24,6 +24,7 @@ export interface RedesignDeps {
   readonly desk: DeskData
   readonly startChat: (workspaceId: string | undefined, prompt?: string) => void
   readonly openPlans: (runId: string | null) => void
+  readonly openProject: (projectId: string | null) => void
 }
 
 /** TinyLoop's tools, each drawn as one compact row. Stock views of the same names are shadowed (priority -1). */
@@ -61,7 +62,7 @@ export function registerRedesign(ctx: Context, deps: RedesignDeps): void {
       children: { 'tinyloop.sidebar.section': { kind: 'keyed', scope: 'root' } },
       inject: () => ({
         panels, desk, workspaces: workspaces.list, sessions: sessions.list,
-        openSession, openPlans: deps.openPlans, startChat: deps.startChat,
+        openSession, openPlans: deps.openPlans, startChat: deps.startChat, openProject: deps.openProject,
       }),
     }, SidebarTop))
 
@@ -84,6 +85,13 @@ export function registerRedesign(ctx: Context, deps: RedesignDeps): void {
         },
       }),
     }, HeroFolders))
+
+    ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+      name: 'conversation.input.left',
+      id: 'tinyloop-agents-md',
+      order: 40,
+      inject: (sessionId: SessionId) => ({ panels, desk, sessionId, workspaces: workspaces.list, sessions: sessions.list }),
+    }, AgentsChip))
 
     ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
       name: 'conversation.composer.dock',

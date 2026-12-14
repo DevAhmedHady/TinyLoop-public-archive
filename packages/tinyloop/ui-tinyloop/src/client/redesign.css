@@ -48,10 +48,13 @@
 /* TinyLoop's search box replaces the Workspace header's magnifier. */
 [class*="_sectionHeader"] [class*="_searchButton"] { display: none !important; }
 
-/* Plans, History and search results replace the Workspace list and panel rows. */
+/* Chats, Plans, History and search results replace the Workspace list and panel rows;
+   the Folders view (tab `folders`) shows them. */
+html[data-tl-tab="chats"] [class*="_sidebarCol"] [class*="_scrollRegion"],
 html[data-tl-tab="plans"] [class*="_sidebarCol"] [class*="_scrollRegion"],
 html[data-tl-tab="history"] [class*="_sidebarCol"] [class*="_scrollRegion"],
 html[data-tl-tab="search"] [class*="_sidebarCol"] [class*="_scrollRegion"] { display: none !important; }
+html[data-tl-tab="chats"] [class*="_newSessionRow"]:has([data-tl-newchat]),
 html[data-tl-tab="plans"] [class*="_newSessionRow"]:has([data-tl-newchat]),
 html[data-tl-tab="history"] [class*="_newSessionRow"]:has([data-tl-newchat]),
 html[data-tl-tab="search"] [class*="_newSessionRow"]:has([data-tl-newchat]) { flex: 1 1 auto; overflow: hidden; }
@@ -81,6 +84,15 @@ div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] {
 div:has(> [class*="_tabs"] > [data-conversation-tabs]) [class*="_headerUtilities"] { grid-column: 4; grid-row: 1; margin-left: 0 !important; }
 div:has(> [class*="_tabs"] > [data-conversation-tabs]) [class*="_headerCorner"] { grid-column: 5; grid-row: 1; }
 div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] { align-items: center; }
+/* The stock header folds views past floor((row width - 48) / 120) into More; when the header is wide
+   enough this width keeps Chat, Changes and Raw requests on the row, as in the design. A narrow
+   header (Inspector open on a small window) keeps the title and folds them into More. */
+/* The header element itself has a definite width (the slot wrapper above the tabs is display: contents). */
+header:has([data-conversation-tabs]) { container: tl-header / inline-size; }
+div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] { justify-content: flex-end; }
+@container tl-header (min-width: 760px) {
+  [class*="_tabs"]:has(> [data-conversation-tabs]) { min-width: 412px; }
+}
 
 /* ---- Tool calls: the grouped card ---- */
 [class*="_root"][data-step-process-kind],

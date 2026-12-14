@@ -17,3 +17,4 @@ Pitfall warnings specific to this repository and its tooling. Scan the table, op
 | Repo layout | `RootGitignoreHidesLibFolders.md` | Root `lib/` ignore rule untracks any source folder named `lib` (bench/lib) |
 | Shell | `WindowsBashMayBeWsl.md` | A bare `bash` on Windows can start WSL; TinyLoop looks for Git Bash next to git |
 | Desktop app | `DesktopDevAppPitfalls.md` | `build:artifacts` breaks a running dev app; a second instance needs its own runtime folder and ports; CDP driving traps |
+| Git | `CommitWithEverythingStaged.md` | A partial commit can lose unstaged changes: lefthook hides them and may not restore them |
