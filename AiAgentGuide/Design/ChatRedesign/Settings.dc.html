@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TinyLoop — Settings, Models</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F0F11}
+a{color:#409CFF;text-decoration:none}a:hover{color:#70B5FF}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:"SF Mono","JetBrains Mono",ui-monospace,Consolas,monospace}
+.side-item:hover{background:rgba(255,255,255,0.06)}
+
+@keyframes tl-rise{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes tl-slide{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes tl-fade{from{opacity:0}to{opacity:1}}
+@keyframes tl-spin{to{transform:rotate(360deg)}}
+@keyframes tl-pulse{0%{box-shadow:0 0 0 0 var(--pc,rgba(255,159,10,.55))}70%{box-shadow:0 0 0 7px rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}
+@keyframes tl-blink{50%{opacity:0}}
+@keyframes tl-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes tl-shimmer{from{background-position:-200% 0}to{background-position:200% 0}}
+@keyframes tl-stripes{from{background-position:0 0}to{background-position:28px 0}}
+@keyframes tl-logo{from{transform:rotate(-180deg);opacity:0}to{transform:none;opacity:1}}
+.rise{animation:tl-rise .55s cubic-bezier(.2,.8,.2,1) both}
+.slide{animation:tl-slide .5s cubic-bezier(.2,.8,.2,1) both}
+.fill{transform-origin:left center;animation:tl-fill 1.1s cubic-bezier(.2,.8,.2,1) .3s both}
+.spin{animation:tl-spin 1s linear infinite}
+.pulse{animation:tl-pulse 1.8s ease-out infinite}
+.blink{animation:tl-blink 1s steps(1) infinite}
+.logo{animation:tl-logo .8s cubic-bezier(.2,.8,.2,1) both}
+.shimmer{background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.35) 50%,rgba(255,255,255,0) 100%) 0 0/200% 100%,#0A84FF;animation:tl-shimmer 1.8s linear infinite}
+.stripes{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 7px,rgba(255,255,255,0) 7px 14px);animation:tl-stripes .9s linear infinite}
+.shine{background:linear-gradient(90deg,#FFB340 0%,#FFE3B3 50%,#FFB340 100%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tl-shimmer 2.4s linear infinite}
+button,a,.side-item,.tool-row,.icon-btn,.folder,.starter,.row{transition:background-color .2s ease,transform .25s cubic-bezier(.3,1.6,.5,1),box-shadow .25s ease,color .2s ease}
+button:active{transform:scale(.96)}
+.lift:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.28)}
+.seg-tab:hover{background:rgba(255,255,255,.06)}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; padding: 10px; box-sizing: border-box; background: #0F0F11; color: #F5F5F7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif; font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased">
+
+  <nav aria-label="Settings sections" class="slide" style="flex: 1 1 220px; max-width: 248px; min-width: 200px; background: rgba(40,40,44,0.78); backdrop-filter: blur(30px) saturate(1.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 22px; box-shadow: 0 12px 32px rgba(0,0,0,0.4); padding: 14px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; font-size: 12px; margin-bottom: 10px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg>Back to chats</a>
+    <a href="#" class="side-item" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border-radius: 12px; color: #F5F5F7">General</a>
+    <a href="#" class="side-item" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border-radius: 12px; background: rgba(10,132,255,0.22); color: #F5F5F7">Models</a>
+    <a href="#" class="side-item" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border-radius: 12px; color: #F5F5F7">Tools &amp; shell</a>
+    <a href="#" class="side-item" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border-radius: 12px; color: #F5F5F7">Limits</a>
+    <a href="#" class="side-item" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border-radius: 12px; color: #F5F5F7">Keyboard</a>
+    <a href="#" class="side-item" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border-radius: 12px; color: #F5F5F7">About</a>
+  </nav>
+
+  <main class="rise" style="flex: 999 1 560px; min-width: 0; background: #1C1C1E; border: 1px solid rgba(255,255,255,0.06); border-radius: 22px; animation-delay: .05s; padding: 36px 32px; box-sizing: border-box">
+    <div style="max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px">
+      <div>
+        <h1 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em">Models</h1>
+        <p style="margin: 4px 0 0; color: #A1A1A6">Local servers need no key. API keys for hosted providers are kept in Windows Credential Manager, never in config files or logs.</p>
+      </div>
+
+      <section class="rise" style="display: flex; flex-direction: column; gap: 8px; animation-delay: 0.12s">
+        <h2 style="margin: 0 14px; font-size: 11px; font-weight: 600; color: #8E8E93; letter-spacing: 0.02em">LOCAL</h2>
+        <div style="background: #2C2C2E; border-radius: 20px">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.06)">
+            <span class="pulse" style="--pc: rgba(48,209,88,.55); width: 8px; height: 8px; border-radius: 50%; background: #30D158; flex: none" aria-label="Online"></span>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-weight: 500">NInfer <span style="margin-left: 6px; font-size: 11px; color: #409CFF; background: rgba(10,132,255,0.16); padding: 1px 6px; border-radius: 6px">Default</span></div>
+              <div class="mono" style="font-size: 11px; color: #A1A1A6">127.0.0.1:8080/v1 · Qwen4-35B-A3B · no key</div>
+            </div>
+            <button style="height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.08); font-size: 12px">Test</button>
+            <button style="height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.08); font-size: 12px">Edit</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.06)">
+            <span class="pulse" style="--pc: rgba(48,209,88,.55); width: 8px; height: 8px; border-radius: 50%; background: #30D158; flex: none" aria-label="Online"></span>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-weight: 500">Ollama</div>
+              <div class="mono" style="font-size: 11px; color: #A1A1A6">127.0.0.1:11434/v1 · 3 models found</div>
+            </div>
+            <button style="height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.08); font-size: 12px">Edit</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px">
+            <span style="width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #8E8E93; box-sizing: border-box; flex: none" aria-label="Not running"></span>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-weight: 500; color: #A1A1A6">LM Studio</div>
+              <div class="mono" style="font-size: 11px; color: #8E8E93">127.0.0.1:1234/v1 · not running</div>
+            </div>
+            <button style="height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #409CFF; font-size: 12px">Add</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="rise" style="display: flex; flex-direction: column; gap: 8px; animation-delay: 0.22s">
+        <h2 style="margin: 0 14px; font-size: 11px; font-weight: 600; color: #8E8E93; letter-spacing: 0.02em">HOSTED · BRING YOUR OWN KEY</h2>
+        <div style="background: #2C2C2E; border-radius: 20px">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.06)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#30D158" stroke-width="1.9" role="img" aria-label="Key stored" style="flex: none"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-weight: 500">OpenRouter</div>
+              <div style="font-size: 11px; color: #A1A1A6">Key ••••4f2a · Credential Manager · 312 models</div>
+            </div>
+            <button style="height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.08); font-size: 12px">Replace key</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="1.9" role="img" aria-label="No key" style="flex: none"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 7.5-2"></path></svg>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-weight: 500">DeepSeek API</div>
+              <div style="font-size: 11px; color: #A1A1A6">No key yet</div>
+            </div>
+            <button style="height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: #0A84FF; color: #FFFFFF; font-size: 12px; font-weight: 500">Add key</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="rise" style="display: flex; flex-direction: column; gap: 8px; animation-delay: 0.32s">
+        <h2 style="margin: 0 14px; font-size: 11px; font-weight: 600; color: #8E8E93; letter-spacing: 0.02em">ADD A SERVER</h2>
+        <form style="background: #2C2C2E; border-radius: 20px; padding: 4px 14px 14px">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06)">
+            <label for="base" style="width: 110px; color: #A1A1A6">Base URL</label>
+            <input id="base" class="mono" value="http://192.168.1.20:8080/v1" style="flex: 1; min-width: 0; height: 30px; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; background: #1C1C1E; color: #F5F5F7; padding: 0 10px; font-size: 12px">
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06)">
+            <label for="proto" style="width: 110px; color: #A1A1A6">Protocol</label>
+            <select id="proto" style="flex: 1; min-width: 0; height: 30px; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; background: #1C1C1E; color: #F5F5F7; padding: 0 8px; font: inherit"><option>OpenAI chat completions</option><option>Anthropic messages</option></select>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06)">
+            <span style="width: 110px; color: #A1A1A6">API key</span>
+            <label style="flex: 1; display: flex; align-items: center; justify-content: space-between">
+              <span>Server needs a key</span>
+              <span style="position: relative; width: 38px; height: 22px">
+                <input type="checkbox" aria-label="Server needs a key" style="position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer">
+                <span style="display: block; width: 38px; height: 22px; border-radius: 999px; background: rgba(255,255,255,0.16)"></span>
+                <span style="position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 4px rgba(0,0,0,0.3)"></span>
+              </span>
+            </label>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 12px 0 0">
+            <span style="flex: 1; font-size: 12px; color: #A1A1A6">Models are read from <span class="mono">/v1/models</span></span>
+            <button type="button" style="height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.08); font-size: 12px">Fetch models</button>
+            <button type="submit" style="height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: #0A84FF; color: #FFFFFF; font-size: 12px; font-weight: 600">Add server</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

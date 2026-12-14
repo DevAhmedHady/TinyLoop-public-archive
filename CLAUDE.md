@@ -2,6 +2,8 @@
 
 TinyLoop is Ahmed's copy of DeepSeek Harness (dsh, upstream `deepseek-ai/deepseek-harness`, MIT), used to build a lean local coding-agent harness that runs Qwen4-35B-A3B on NInfer on one RTX 3090 and executes small plans written by Claude.
 
+**Layout (2026-12-14):** one folder, one pnpm workspace. The CLI and engine live in `packages/tinyloop/cli` (package `tinyloop`); the desktop app's TinyLoop plugins in `packages/tinyloop/agent-tinyloop` (runs the CLI's engine from source through the workspace link, no copy) and `packages/tinyloop/ui-tinyloop`. The root `package.json` and `tsconfig.json` are dsh's. CLI commands from the root: `pnpm tl:build`, `pnpm tl:test`, `pnpm tl:build:exe` (exe in `dist\`), `pnpm tl:prompt-md`, `pnpm tl:proxy`. Do not work in `..\dsh-desktop` (old worktree, superseded).
+
 **Before any work, read `AiAgentGuide/README.md`.** Its routing table says which guide file to read for the task at hand. Read it first in every session, and again when the work moves into an area another routing row names. **Say which guide files you consulted** before presenting findings.
 
 ## Token rules (this repository is about 26,000 files in 473 packages)

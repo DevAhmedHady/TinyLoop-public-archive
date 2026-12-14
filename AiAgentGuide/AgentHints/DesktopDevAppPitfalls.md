@@ -1,0 +1,6 @@
+# Desktop dev app: shared builds and CDP driving
+
+- **One build folder for everyone.** `pnpm run build:artifacts` rewrites `apps/desktop/.desktop-build` and every package's `lib/`. A dev app that is already running then shows "Loading plugins…" forever (`failed to load plugins/...`). Restart it after a build. When two sessions work in this folder, take turns: say "building" before a build and "idle" after it.
+- **A second instance** needs its own runtime folder and ports, otherwise it fails with `EPERM ... rename ... .desktop-build\downloads`. Set `DSH_DESKTOP_PRIMARY_RUNTIME_DIR`, `DSH_DESKTOP_RENDERER_DEBUG_PORT` (default 9222), `DSH_DESKTOP_MAIN_INSPECT_PORT` (9229) and `DSH_DESKTOP_HOST_INSPECT_PORT` (9230), along with a scratch `DSH_HOME` and `DSH_DESKTOP_USER_DATA_DIR` (`apps/desktop/scripts/dev.ts`).
+- **Driving it with Playwright** (`connectOverCDP`): `pages()[0]` can be the DevTools page, so pick the page whose URL starts with `dsh-app`. The composer is a `[contenteditable]` div, not an input with a placeholder. `getByRole('button', { name: 'Pin' })` also matches the sidebar's "Pin to left sidebar" control, so match buttons by exact text inside the panel.
+- **What a TinyLoop turn sent:** `<DSH_HOME>/tinyloop/runs/<sessionId>/requests/00001.json` (the request) and `transcript.jsonl` (prefix hash, cached tokens, reply).

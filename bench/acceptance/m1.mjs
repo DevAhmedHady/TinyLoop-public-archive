@@ -2,14 +2,14 @@
  * M1 acceptance (plan §7.3 rows 1–4, AiAgentGuide/TaskPlans/M1.md T1.8).
  * Runs against the live server through the proxy; never restarts it.
  *
- * Usage: npm run build && node bench/acceptance/m1.mjs
+ * Usage: pnpm tl:build && node bench/acceptance/m1.mjs
  * Writes bench/results/m1-acceptance-<stamp>.md and the measured block of PROMPT.md.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyze, prepareFixture, proxyTotals, readJsonl, RESULTS, ROOT, stamp, startProxy } from '../lib/common.mjs';
+import { analyze, CLI, prepareFixture, proxyTotals, readJsonl, RESULTS, ROOT, stamp, startProxy } from '../lib/common.mjs';
 
-const lib = (p) => import(new URL(`../../lib/${p}`, import.meta.url));
+const lib = (p) => import(new URL(`../../packages/tinyloop/cli/lib/${p}`, import.meta.url));
 const { loadConfig } = await lib('config.js');
 const { createSession, runTurns } = await lib('loop.js');
 const { PREFIX } = await lib('prefix.js');
@@ -39,7 +39,7 @@ const check = (name, ok, detail) => {
   lines.push('## Startup', '', `Reply: ${JSON.stringify(s.finalText)}; prompt_tokens ${startup}, completion_tokens ${u.completion_tokens}.`, '');
   check('startup at most 1,500 tokens', startup <= 1500, `${startup}; target 900`);
   check('"OK" costs at most startup + 30', (u.prompt_tokens ?? 0) + (u.completion_tokens ?? 0) <= startup + 30, `total ${(u.prompt_tokens ?? 0) + (u.completion_tokens ?? 0)}`);
-  const md = path.join(ROOT, 'PROMPT.md');
+  const md = path.join(CLI, 'PROMPT.md');
   const text = fs.readFileSync(md, 'utf8').replace(/<!-- measured -->\n[\s\S]*?\n<!-- \/measured -->/, `<!-- measured -->\n${new Date().toISOString().slice(0, 10)}: "Reply with OK" = ${startup} prompt tokens (NInfer usage, model ${base.model}). Run: bench/results/m1-${id}.\n<!-- /measured -->`);
   fs.writeFileSync(md, text);
 }

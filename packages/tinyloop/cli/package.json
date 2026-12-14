@@ -1,0 +1,47 @@
+{
+  "name": "tinyloop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TinyLoop — lean local coding-agent harness for the NInfer server. Plan: AiAgentGuide/LeanHarnessPlan.md. The desktop app (packages/tinyloop/agent-tinyloop) runs this engine from source.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "tinyloop": "lib/main.js"
+  },
+  "exports": {
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/",
+    "!lib/test/",
+    "!lib/**/*.test.*",
+    "PROMPT.md",
+    "PLAN_FORMAT.md",
+    "TINYLOOP.md",
+    "tinyloop.config.example.yaml"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test \"lib/**/*.test.js\"",
+    "clean": "node -e \"require('fs').rmSync('lib',{recursive:true,force:true})\"",
+    "prompt-md": "tsc -p tsconfig.json && node lib/cli/render-prompt.js",
+    "build:exe": "pnpm run build && node sea/build.mjs"
+  },
+  "dependencies": {
+    "yaml": "^2.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DevAhmedHady/TinyLoop.git",
+    "directory": "packages/tinyloop/cli"
+  }
+}

@@ -71,5 +71,8 @@ export interface WelcomeAuthentication {
  * @returns true only when neither authentication route is configured.
  */
 export function needsWelcome(authentication: WelcomeAuthentication): boolean {
-  return !authentication.loggedIn && !authentication.hasApiKey
+  // TinyLoop: a local provider is configured by default, so the app opens the workspace directly;
+  // people add their own keys under Settings > Models.
+  void authentication
+  return false
 }

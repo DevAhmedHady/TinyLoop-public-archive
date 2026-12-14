@@ -174,12 +174,13 @@ async function main(): Promise<void> {
     if (!existsSync(join(DSH_OUTPUT_ROOT, 'node_modules', '@deepseek-ai', `libreoffice-kit-${officeEngine}`, 'prebuilds.json'))) {
       throw new Error(`desktop runtime: missing required LibreOffice engine ${officeEngine}`)
     }
-    if (target.platform === 'win32') {
+    const tinyloopPortable = process.env['TINYLOOP_PORTABLE'] === '1'
+    if (target.platform === 'win32' && !tinyloopPortable) {
       verifyWindowsCuaHelper(DSH_OUTPUT_ROOT, target.arch)
       verifyAppCastHelper(DSH_OUTPUT_ROOT, target.arch,
         manifestVersion(join(DSH_OUTPUT_ROOT, 'node_modules/@deepseek-ai/libreoffice-kit/package.json'), 'LibreOffice Kit'))
     }
-    if (target.platform === 'darwin' || target.platform === 'win32') {
+    if (target.platform === 'darwin' || (target.platform === 'win32' && !tinyloopPortable)) {
       await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:cua-animator',
         async () => { buildCuaAnimator(DSH_OUTPUT_ROOT, target) })
     }

@@ -14,6 +14,7 @@ Every task section has the same parts:
 
 ## Conventions for all tasks
 
+- Layout since 2026-12-14: the CLI package is `packages/tinyloop/cli`; `src/`, `lib/`, `npm test` and `npm run proxy` below mean `packages/tinyloop/cli/src/`, its `lib/`, `pnpm tl:test` and `pnpm tl:proxy`.
 - Code: TypeScript, strict, ESM (`"type": "module"`, NodeNext), Node 22 LTS. Source in `src/`, build output in `lib/` (git-ignored). One runtime dependency (`yaml`); adding another needs the developer's OK.
 - Tests: Node's built-in runner (`node:test`, `node:assert/strict`). Test files sit beside the code as `*.test.ts` and run from `lib/` with `npm test` (`tsc -p . && node --test "lib/**/*.test.js"`; T1.1 adds the script).
 - Names: CLI `tinyloop`, state folder `.tinyloop/`, run branches `tinyloop/<plan>`, commit prefix `tinyloop(<plan>):`.

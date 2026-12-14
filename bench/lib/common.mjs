@@ -17,7 +17,9 @@ export const BENCH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 export const ROOT = path.dirname(BENCH);
 export const FIXTURES = path.join(BENCH, 'fixtures');
 export const RESULTS = path.join(BENCH, 'results');
-export const TINYLOOP = path.join(ROOT, 'lib', 'main.js');
+/** The TinyLoop CLI package (packages/tinyloop/cli); build it with `pnpm tl:build`. */
+export const CLI = path.join(ROOT, 'packages', 'tinyloop', 'cli');
+export const TINYLOOP = path.join(CLI, 'lib', 'main.js');
 fs.mkdirSync(RESULTS, { recursive: true });
 
 /** Filesystem-safe UTC timestamp, e.g. 2026-12-14T13-05-09. */

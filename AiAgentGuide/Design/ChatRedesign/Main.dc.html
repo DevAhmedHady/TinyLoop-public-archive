@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TinyLoop — Chat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F0F11}
+a{color:#409CFF;text-decoration:none}a:hover{color:#70B5FF}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:"SF Mono","JetBrains Mono",ui-monospace,Consolas,monospace}
+.side-item:hover{background:rgba(255,255,255,0.06)}
+.tool-row:hover{background:rgba(255,255,255,0.03)}
+.icon-btn:hover{background:rgba(255,255,255,0.08)}
+
+@keyframes tl-rise{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes tl-slide{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes tl-fade{from{opacity:0}to{opacity:1}}
+@keyframes tl-spin{to{transform:rotate(360deg)}}
+@keyframes tl-pulse{0%{box-shadow:0 0 0 0 var(--pc,rgba(255,159,10,.55))}70%{box-shadow:0 0 0 7px rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}
+@keyframes tl-blink{50%{opacity:0}}
+@keyframes tl-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes tl-shimmer{from{background-position:-200% 0}to{background-position:200% 0}}
+@keyframes tl-stripes{from{background-position:0 0}to{background-position:28px 0}}
+@keyframes tl-logo{from{transform:rotate(-180deg);opacity:0}to{transform:none;opacity:1}}
+.rise{animation:tl-rise .55s cubic-bezier(.2,.8,.2,1) both}
+.slide{animation:tl-slide .5s cubic-bezier(.2,.8,.2,1) both}
+.fill{transform-origin:left center;animation:tl-fill 1.1s cubic-bezier(.2,.8,.2,1) .3s both}
+.spin{animation:tl-spin 1s linear infinite}
+.pulse{animation:tl-pulse 1.8s ease-out infinite}
+.blink{animation:tl-blink 1s steps(1) infinite}
+.logo{animation:tl-logo .8s cubic-bezier(.2,.8,.2,1) both}
+.shimmer{background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.35) 50%,rgba(255,255,255,0) 100%) 0 0/200% 100%,#0A84FF;animation:tl-shimmer 1.8s linear infinite}
+.stripes{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 7px,rgba(255,255,255,0) 7px 14px);animation:tl-stripes .9s linear infinite}
+.shine{background:linear-gradient(90deg,#FFB340 0%,#FFE3B3 50%,#FFB340 100%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tl-shimmer 2.4s linear infinite}
+button,a,.side-item,.tool-row,.icon-btn,.folder,.starter,.row{transition:background-color .2s ease,transform .25s cubic-bezier(.3,1.6,.5,1),box-shadow .25s ease,color .2s ease}
+button:active{transform:scale(.96)}
+.lift:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.28)}
+.seg-tab:hover{background:rgba(255,255,255,.06)}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; padding: 10px; box-sizing: border-box; background: #0F0F11; color: #F5F5F7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif; font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased">
+
+  <!-- SIDEBAR -->
+  <nav aria-label="Sidebar" class="slide" style="flex: 1 1 240px; max-width: 272px; min-width: 228px; background: rgba(40,40,44,0.78); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 22px; box-shadow: 0 12px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06); display: flex; flex-direction: column; padding: 12px; gap: 12px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 2px 4px">
+      <div style="display: flex; align-items: center; gap: 9px">
+        <span class="logo" style="width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(145deg, #2F8CFF, #0A5BD6); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(10,132,255,0.4)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3.2-6.4"></path><circle cx="12" cy="12" r="2.6" fill="#FFFFFF" stroke="none"></circle><path d="M17.5 3.5v3h-3"></path></svg></span>
+        <span style="display: flex; flex-direction: column; line-height: 1.2"><span style="font-weight: 600; font-size: 14px; letter-spacing: -0.01em">TinyLoop</span><span style="font-size: 11px; color: #8E8E93">v0.1.0 · local</span></span>
+      </div>
+      <button aria-label="New session (Ctrl N)" title="New session · Ctrl N" class="lift" style="width: 34px; height: 34px; border: 0; border-radius: 50%; background: #0A84FF; color: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(10,132,255,0.35)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="m13.5 6.5 4 4"></path></svg></button>
+    </div>
+    <label style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; color: #A1A1A6">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <input type="search" placeholder="Search" aria-label="Search sessions and plans" style="flex: 1; min-width: 0; border: 0; background: transparent; color: #F5F5F7; font: inherit; outline: none">
+      <span class="mono" style="font-size: 10px; color: #8E8E93; border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 1px 5px">Ctrl K</span>
+    </label>
+    <div role="navigation" aria-label="Sections" style="display: flex; gap: 2px; padding: 3px; background: rgba(0,0,0,0.25); border-radius: 13px">
+      <a href="#" class="seg-tab" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 6px; border-radius: 10px; background: #3A3A3F; box-shadow: 0 2px 8px rgba(0,0,0,0.35); color: #F5F5F7; font-size: 11px; font-weight: 500; position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Chats</a>
+      <a href="Plans.dc.html" class="seg-tab" aria-current="false" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 6px; border-radius: 10px;  color: #A1A1A6; font-size: 11px; font-weight: 500; position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11"></path><circle cx="5" cy="18" r="1.3"></circle></svg>Plans<span class="pulse" style="position: absolute; top: 6px; right: 22%; width: 7px; height: 7px; border-radius: 50%; background: #FF9F0A"></span></a>
+      <a href="#" class="seg-tab" aria-current="false" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 6px; border-radius: 10px;  color: #A1A1A6; font-size: 11px; font-weight: 500; position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg>History</a>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0">
+      <span style="padding: 4px 8px; font-size: 11px; font-weight: 600; color: #8E8E93; letter-spacing: 0.04em">RUNNING</span>
+      <a href="#" class="side-item rise" aria-current="page" style="display: block; padding: 10px 12px 12px; border-radius: 14px; background: rgba(10,132,255,0.2); border: 1px solid rgba(10,132,255,0.45); color: #F5F5F7; position: relative; overflow: hidden; animation-delay: .1s">
+        <span style="display: flex; align-items: center; gap: 8px"><span class="pulse" style="width: 8px; height: 8px; border-radius: 50%; background: #FF9F0A; flex: none"></span><span style="flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Fix failing CartTotal test</span></span>
+        <span class="mono" style="display: block; margin: 3px 0 0 16px; font-size: 11px; color: #A1A1A6">TrackViewV2 · turn 3 · 0:42</span>
+        <span class="shimmer" style="position: absolute; left: 0; right: 0; bottom: 0; height: 2px"></span>
+      </a>
+      <span style="padding: 12px 8px 4px; font-size: 11px; font-weight: 600; color: #8E8E93; letter-spacing: 0.04em">TODAY</span>
+      <a href="#" class="side-item rise" style="display: block; padding: 8px 12px; border-radius: 12px; color: #F5F5F7; animation-delay: .16s"><span style="display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Paginate orders endpoint</span><span class="mono" style="font-size: 11px; color: #8E8E93">TrackViewV2 · 2h</span></a>
+      <a href="#" class="side-item rise" style="display: block; padding: 8px 12px; border-radius: 12px; color: #F5F5F7; animation-delay: .2s"><span style="display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Probe NInfer cache reuse</span><span class="mono" style="font-size: 11px; color: #8E8E93">TinyLoop · 5h</span></a>
+      <a href="#" class="side-item rise" style="display: block; padding: 8px 12px; border-radius: 12px; color: #F5F5F7; animation-delay: .24s"><span style="display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Rename dsh strings</span><span class="mono" style="font-size: 11px; color: #8E8E93">TinyLoop · 5h</span></a>
+      <span style="padding: 12px 8px 4px; font-size: 11px; font-weight: 600; color: #8E8E93; letter-spacing: 0.04em">EARLIER</span>
+      <a href="#" class="side-item rise" style="display: block; padding: 8px 12px; border-radius: 12px; color: #F5F5F7; animation-delay: .28s"><span style="display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Explain RabbitMQ consumer</span><span class="mono" style="font-size: 11px; color: #8E8E93">TrackViewV2 · Fri</span></a>
+    </div>
+    <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <span class="pulse" style="--pc: rgba(48,209,88,.55); width: 8px; height: 8px; border-radius: 50%; background: #30D158; flex: none"></span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25"><span style="font-size: 12px; font-weight: 500">NInfer online</span><span style="font-size: 11px; color: #8E8E93">Qwen4 35B A3B · 231 tok/s</span></span>
+        <a href="Settings.dc.html" aria-label="Settings" class="icon-btn" style="width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #A1A1A6"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg></a>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 11px; color: #8E8E93"><span>Host tier</span><span style="flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.08); overflow: hidden"><span class="fill" style="display: block; width: 98%; height: 100%; border-radius: 2px; background: #FF9F0A"></span></span><span style="color: #FFB340">98%</span></div>
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="rise" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; background: #1C1C1E; border: 1px solid rgba(255,255,255,0.06); border-radius: 22px; overflow: hidden; animation-delay: .05s">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px 8px 20px; border-bottom: 1px solid rgba(255,255,255,0.07); box-sizing: border-box">
+      <div style="display: flex; flex-direction: column; min-width: 0; flex: 1 1 260px">
+        <h1 style="margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Fix failing CartTotal test</h1>
+        <span class="mono" style="font-size: 11px; color: #A1A1A6">~/source/repos/TrackViewV2 · ⎇ master · 1 file changed</span>
+      </div>
+      <div role="tablist" aria-label="View" style="display: flex; padding: 3px; background: rgba(255,255,255,0.07); border-radius: 999px">
+        <button role="tab" aria-selected="true" style="height: 26px; padding: 0 14px; border: 0; border-radius: 999px; background: #3A3A3C; font-weight: 500; font-size: 12px">Chat</button>
+        <button role="tab" aria-selected="false" style="height: 26px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #A1A1A6; font-size: 12px">Changes <span style="color: #8E8E93">1</span></button>
+        <button role="tab" aria-selected="false" style="height: 26px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #A1A1A6; font-size: 12px">Raw requests</button>
+      </div>
+      <div style="display: flex; gap: 4px">
+        <button class="icon-btn" aria-label="Open folder in VS Code" style="width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; color: #A1A1A6; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"></path></svg></button>
+        <button class="icon-btn" aria-label="Open terminal here" style="width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; color: #A1A1A6; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="m7 9 3 3-3 3M12 15h5"></path></svg></button>
+        <button class="icon-btn" aria-label="Toggle inspector" aria-pressed="true" style="width: 32px; height: 32px; border: 0; border-radius: 10px; background: rgba(255,255,255,0.08); color: #F5F5F7; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M15 4v16"></path></svg></button>
+      </div>
+    </header>
+
+    <div style="flex: 1; overflow: auto; padding: 28px 24px 16px">
+      <div style="max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px">
+
+        <!-- user message -->
+        <div class="rise" style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; animation-delay: .2s">
+          <div style="max-width: 560px; background: #2C2C2E; border-radius: 20px 20px 6px 20px; padding: 10px 14px; font-size: 14px; line-height: 1.5">CartTotal fails since the discount change. Find the cause, fix it, then run the tests.</div>
+          <span style="font-size: 11px; color: #8E8E93">16:31 · <span class="mono" style="color: #A1A1A6">@CartService.cs</span></span>
+        </div>
+
+        <!-- assistant turn -->
+        <div class="rise" style="display: flex; flex-direction: column; gap: 12px; animation-delay: .35s">
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #A1A1A6">
+            <span style="width: 20px; height: 20px; border-radius: 9px; background: rgba(10,132,255,0.2); display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#409CFF" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3.2-6.4"></path><path d="M17.5 3.5v3h-3"></path></svg></span>
+            <span style="color: #F5F5F7; font-weight: 500">Qwen4 35B A3B</span>
+            <span>· turn 3 of 40 · 0:42</span>
+          </div>
+
+          <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #F5F5F7">The test expects the discount before tax, but <code class="mono" style="font-size: 12.5px; background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 6px">CartService.Total()</code> applies it after. I'll swap the order and rerun the filtered test.</p>
+
+          <!-- tool timeline -->
+          <section aria-label="Tool calls" style="border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; background: #232326; overflow: hidden">
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid rgba(255,255,255,0.06)">
+              <span style="font-size: 12px; font-weight: 600; color: #A1A1A6">4 tool calls</span>
+              <button style="border: 0; background: transparent; color: #409CFF; font-size: 12px; padding: 4px 0">Collapse all</button>
+            </div>
+
+            <div class="tool-row rise" style="animation-delay: 0.45s; display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,0.05)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30D158" stroke-width="2.4" aria-label="Done" role="img"><path d="m5 12 5 5 9-10"></path></svg>
+              <span class="mono" style="font-size: 12px; color: #A1A1A6; width: 44px">grep</span>
+              <span class="mono" style="font-size: 12px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">"Total\(" src/</span>
+              <span style="font-size: 11px; color: #8E8E93">6 matches · 0.2s</span>
+            </div>
+            <div class="tool-row rise" style="animation-delay: 0.55s; display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,0.05)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30D158" stroke-width="2.4" aria-label="Done" role="img"><path d="m5 12 5 5 9-10"></path></svg>
+              <span class="mono" style="font-size: 12px; color: #A1A1A6; width: 44px">read</span>
+              <span class="mono" style="font-size: 12px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">src/Cart/CartService.cs <span style="color: #8E8E93">L40–78</span></span>
+              <span style="font-size: 11px; color: #8E8E93">39 lines · 0.1s</span>
+            </div>
+
+            <!-- edit expanded -->
+            <div style="border-bottom: 1px solid rgba(255,255,255,0.05)">
+              <div class="tool-row rise" style="animation-delay: 0.65s; display: flex; align-items: center; gap: 10px; padding: 9px 14px">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30D158" stroke-width="2.4" aria-label="Done" role="img"><path d="m5 12 5 5 9-10"></path></svg>
+                <span class="mono" style="font-size: 12px; color: #A1A1A6; width: 44px">edit</span>
+                <span class="mono" style="font-size: 12px; flex: 1; min-width: 0">src/Cart/CartService.cs <span style="color: #30D158">+3</span> <span style="color: #FF6961">−2</span></span>
+                <button style="border: 0; background: transparent; color: #409CFF; font-size: 12px; padding: 2px 0">Open diff</button>
+              </div>
+              <div class="mono" style="margin: 0 14px 12px; border-radius: 12px; background: #161618; border: 1px solid rgba(255,255,255,0.06); font-size: 12px; line-height: 1.7; overflow-x: auto">
+                <div style="display: flex; color: #8E8E93; padding: 0 10px"><span style="width: 30px; text-align: right; padding-right: 12px">51</span><span>public decimal Total()</span></div>
+                <div style="display: flex; color: #8E8E93; padding: 0 10px"><span style="width: 30px; text-align: right; padding-right: 12px">52</span><span>{</span></div>
+                <div style="display: flex; background: rgba(255,69,58,0.13); color: #FF9A93; padding: 0 10px"><span style="width: 30px; text-align: right; padding-right: 12px">53</span><span>−   var taxed = Subtotal() * (1 + _taxRate);</span></div>
+                <div style="display: flex; background: rgba(255,69,58,0.13); color: #FF9A93; padding: 0 10px"><span style="width: 30px; text-align: right; padding-right: 12px">54</span><span>−   return taxed - _discount.Apply(taxed);</span></div>
+                <div style="display: flex; background: rgba(48,209,88,0.13); color: #7EE2A0; padding: 0 10px"><span style="width: 30px; text-align: right; padding-right: 12px">53</span><span>+   var net = Subtotal();</span></div>
+                <div style="display: flex; background: rgba(48,209,88,0.13); color: #7EE2A0; padding: 0 10px"><span style="width: 30px; text-align: right; padding-right: 12px">54</span><span>+   net -= _discount.Apply(net);</span></div>
+                <div style="display: flex; background: rgba(48,209,88,0.13); color: #7EE2A0; padding: 0 10px"><span style="width: 30px; text-align: right; padding-right: 12px">55</span><span>+   return net * (1 + _taxRate);</span></div>
+                <div style="display: flex; color: #8E8E93; padding: 0 10px"><span style="width: 30px; text-align: right; padding-right: 12px">56</span><span>}</span></div>
+              </div>
+            </div>
+
+            <!-- shell running -->
+            <div class="rise" style="animation-delay: .75s">
+              <div style="display: flex; align-items: center; gap: 10px; padding: 9px 14px">
+                <svg class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9F0A" stroke-width="2.4" stroke-linecap="round" role="img" aria-label="Running"><path d="M12 3a9 9 0 1 0 9 9"></path></svg>
+                <span class="mono" style="font-size: 12px; color: #A1A1A6; width: 44px">shell</span>
+                <span class="mono" style="font-size: 12px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">dotnet test --filter CartTotal</span>
+                <span class="shine" style="font-size: 11px; font-weight: 500">running · 8s / 120s</span>
+              </div>
+              <div class="mono" style="margin: 0 14px 12px; padding: 10px 12px; border-radius: 12px; background: #0E0E10; border: 1px solid rgba(255,255,255,0.06); font-size: 12px; line-height: 1.65; color: #C7C7CC; white-space: pre-wrap">  Determining projects to restore...
+  TrackView.Tests -&gt; bin/Debug/net8.0/TrackView.Tests.dll
+Starting test execution, please wait...
+<span class="blink" style="color: #F5F5F7">▍</span></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- composer -->
+    <div style="padding: 8px 24px 14px">
+      <form class="rise" style="max-width: 760px; margin: 0 auto; background: #2C2C2E; border: 1px solid rgba(255,255,255,0.09); border-radius: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.4), 0 0 0 4px rgba(10,132,255,0.08); animation-delay: .25s">
+        <label for="msg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+        <textarea id="msg" rows="2" placeholder="Queue a follow-up — / commands, @ files" style="display: block; width: 100%; box-sizing: border-box; resize: none; border: 0; background: transparent; color: #F5F5F7; font: inherit; font-size: 14px; padding: 12px 14px 4px; outline: none"></textarea>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px 8px">
+          <button aria-label="Attach file" class="icon-btn" style="width: 30px; height: 30px; border: 0; border-radius: 12px; background: transparent; color: #A1A1A6; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+          <button style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.07); font-size: 12px; color: #F5F5F7">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#30D158" stroke-width="2" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path></svg>Workspace write</button>
+          <button style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.07); font-size: 12px; color: #F5F5F7">Thinking off</button>
+          <span style="flex: 1"></span>
+          <button style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; font-size: 12px; color: #F5F5F7">
+            <span style="width: 7px; height: 7px; border-radius: 50%; background: #30D158"></span>Qwen4 35B A3B <span style="color: #8E8E93">local</span>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <button aria-label="Stop" class="lift" style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: #F5F5F7; color: #1C1C1E; font-weight: 600; font-size: 12px">
+            <span style="width: 9px; height: 9px; border-radius: 2px; background: #1C1C1E"></span>Stop <span class="mono" style="font-weight: 400; color: #48484A">Esc</span></button>
+        </div>
+      </form>
+      <p style="max-width: 760px; margin: 8px auto 0; font-size: 11px; color: #8E8E93; text-align: center">Follow-ups queue until this turn ends · Enter to send · Shift+Enter for a new line</p>
+    </div>
+  </main>
+
+  <!-- INSPECTOR -->
+  <aside aria-label="Session inspector" class="rise" style="flex: 1 1 280px; max-width: 304px; min-width: 260px; background: #1C1C1E; border: 1px solid rgba(255,255,255,0.06); border-radius: 22px; animation-delay: .12s; padding: 18px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0 4px; font-size: 11px; font-weight: 600; color: #8E8E93; letter-spacing: 0.02em">CONTEXT</h2>
+      <div style="background: #2C2C2E; border-radius: 16px; padding: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between">
+          <span style="font-size: 20px; font-weight: 600; letter-spacing: -0.02em">18.4K <span style="font-size: 12px; font-weight: 400; color: #A1A1A6">/ 64K</span></span>
+          <span style="font-size: 12px; color: #A1A1A6">29%</span>
+        </div>
+        <div style="height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08); margin: 10px 0 12px; display: flex; overflow: hidden">
+          <div class="fill" style="width: 26%; background: #0A84FF"></div>
+          <div class="fill" style="width: 3%; background: #64D2FF; animation-delay: .6s"></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+          <div style="display: flex; justify-content: space-between"><span style="color: #A1A1A6; display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #0A84FF"></span>Cached prompt</span><span>16.9K · 92%</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #A1A1A6; display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #64D2FF"></span>New prompt</span><span>1.5K</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: #A1A1A6; padding-left: 14px">Output</span><span>1.2K</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0 4px; font-size: 11px; font-weight: 600; color: #8E8E93; letter-spacing: 0.02em">THIS RUN</h2>
+      <div style="background: #2C2C2E; border-radius: 16px; font-size: 12px">
+        <div style="display: flex; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.06)"><span style="color: #A1A1A6">Decode</span><span>231 tok/s</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.06)"><span style="color: #A1A1A6">First token</span><span>180 ms</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.06)"><span style="color: #A1A1A6">Turns · tool calls</span><span>3 / 40 · 4</span></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 9px 12px"><span style="color: #A1A1A6">Prefix hash</span><span class="mono" style="display: flex; align-items: center; gap: 6px">b86f1d3f <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#30D158" stroke-width="2.6" role="img" aria-label="Stable"><path d="m5 12 5 5 9-10"></path></svg></span></div>
+      </div>
+      <p style="margin: 0 4px; font-size: 11px; color: #8E8E93">Prefix unchanged across 7 requests</p>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0 4px; font-size: 11px; font-weight: 600; color: #8E8E93; letter-spacing: 0.02em">CHANGED FILES</h2>
+      <div style="background: #2C2C2E; border-radius: 16px; font-size: 12px">
+        <a href="#" style="display: flex; justify-content: space-between; padding: 9px 12px; color: #F5F5F7"><span class="mono">CartService.cs</span><span class="mono"><span style="color: #30D158">+3</span> <span style="color: #FF6961">−2</span></span></a>
+      </div>
+      <div style="display: flex; gap: 6px">
+        <button style="flex: 1; height: 28px; border: 0; border-radius: 10px; background: rgba(255,255,255,0.07); font-size: 12px">Review diff</button>
+        <button style="flex: 1; height: 28px; border: 0; border-radius: 10px; background: rgba(255,255,255,0.07); font-size: 12px">Revert</button>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0 4px; font-size: 11px; font-weight: 600; color: #8E8E93; letter-spacing: 0.02em">SERVER</h2>
+      <div style="background: #2C2C2E; border-radius: 16px; font-size: 12px">
+        <div style="display: flex; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.06)"><span style="color: #A1A1A6">NInfer</span><span class="mono">127.0.0.1:8080</span></div>
+        <div style="padding: 9px 12px">
+          <div style="display: flex; justify-content: space-between"><span style="color: #A1A1A6">Host tier</span><span>5.9 / 6.0 GiB</span></div>
+          <div style="height: 4px; border-radius: 2px; background: rgba(255,255,255,0.08); margin-top: 8px; overflow: hidden"><div class="fill" style="width: 98%; height: 100%; background: #FF9F0A"></div></div>
+        </div>
+      </div>
+      <p style="margin: 0 4px; font-size: 11px; color: #FF9F0A; display: flex; gap: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M12 3 2 20h20z"></path><path d="M12 10v4M12 17v.5"></path></svg>Nearly full. Restored sessions may push out this session's cache.</p>
+    </section>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

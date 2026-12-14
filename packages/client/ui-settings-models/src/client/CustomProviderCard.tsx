@@ -66,6 +66,16 @@ const BASE_URL_PLACEHOLDERS: Readonly<Record<string, ModelsKey>> = {
   'google-generative-ai': 'customGeminiBaseUrlPlaceholder',
 }
 
+/** TinyLoop: local OpenAI-compatible servers offered as one-click presets; none needs a key. */
+const LOCAL_PRESETS = [
+  { label: 'Ollama', route: 'ollama', baseURL: 'http://127.0.0.1:11434/v1' },
+  { label: 'LM Studio', route: 'lmstudio', baseURL: 'http://127.0.0.1:1234/v1' },
+  { label: 'llama.cpp', route: 'llamacpp', baseURL: 'http://127.0.0.1:8080/v1' },
+] as const
+
+/** TinyLoop: placeholder bearer sent by keyless OpenAI-protocol routes, whose client refuses a request without any Authorization. */
+const KEYLESS_AUTHORIZATION = 'Bearer local'
+
 function isHttpUrl(value: string): boolean {
   try {
     const protocol = new URL(value).protocol
@@ -181,6 +191,8 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
         // key left blank keeps its provider-native auth path (a credential
         // chain, ADC) instead of resolving a reference nothing ever sets.
         ...storesKey ? { apiKeyEnv: keyRef } : {},
+        // TinyLoop: a keyless OpenAI-protocol route (a local server) still sends a placeholder bearer.
+        ...!storesKey && protocol.startsWith('openai') ? { headers: { Authorization: KEYLESS_AUTHORIZATION } } : {},
         api: protocol,
         baseURL: normalizedBaseURL,
         models: models.map(model => ({ ...model })),
@@ -239,6 +251,26 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
 
   return (
     <div ref={card} className={styles['editor']} data-footer-note={failure !== undefined || undefined}>
+      {/* TinyLoop: local server presets fill the id, name, protocol and endpoint; the key stays blank. */}
+      <div className={styles['fieldPair']} data-tinyloop-local-presets="">
+        {LOCAL_PRESETS.map(preset => (
+          <button
+            key={preset.route}
+            type="button"
+            className={styles['input']}
+            disabled={profileDisabled}
+            onClick={() => {
+              setRoute(preset.route)
+              setDisplayName(`${preset.label} (local)`)
+              setProtocol('openai-completions')
+              setBaseURL(preset.baseURL)
+              setKeyDraft('')
+            }}
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
       {/* The two names of the route sit side by side, as do the protocol and
           the endpoint whose example it decides; a narrow card stacks each pair. */}
       <div className={styles['fieldPair']}>

@@ -1,0 +1,21 @@
+# Copy to tinyloop.config.yaml (working directory) or pass --config. Unknown keys are errors.
+baseUrl: http://127.0.0.1:8080/v1     # use http://127.0.0.1:8081/v1 to measure through the proxy
+model: Qwen4-35B-A3B
+temperature: 0.6
+top_p: 0.95
+max_tokens: 8192
+thinking: off                          # off | on (fixed for a whole run)
+thinkingField: chat_template_kwargs    # chat_template_kwargs | enable_thinking | none (see AiAgentGuide/NInferNotes.md)
+streamUsage: true                      # send stream_options.include_usage
+shell: auto                            # auto | powershell | pwsh | bash | sh (auto: Windows PowerShell on Windows, bash on Linux/macOS, sh without bash)
+rgPath: rg
+requestTimeoutS: 600
+denyExtra: []                          # extra regular expressions for the shell deny-list
+agentsMd: false
+# External back ends; placeholders {message_file} {message} {workdir} {base_url}. Fill in after T0.5.
+piCommand: ["pi", "--print", "@{message_file}"]
+dshCommand: ["dsh", "--profile", "sdk-minimal", "--patch", "lean.patch.yml", "--prompt-file", "{message_file}"]
+
+# Bring your own key for a hosted OpenAI-compatible API: name the environment
+# variable that holds it (sent only as the Authorization header). Empty = no key.
+# apiKeyEnv: OPENAI_API_KEY

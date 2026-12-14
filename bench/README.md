@@ -9,7 +9,7 @@ matching root `package.json` script.
 
 ## proxy — logging proxy (T0.2, plan §7.2)
 
-`npm run proxy` (or `node bench/proxy/proxy.mjs`) listens on
+`pnpm tl:proxy` (or `node bench/proxy/proxy.mjs`) listens on
 `127.0.0.1:8081` and forwards to `127.0.0.1:8080` byte-faithfully. Point a
 harness at `http://127.0.0.1:8081/v1` instead of the server directly.
 
@@ -59,7 +59,7 @@ bad input. Use it as the pass/fail signal for the §7.3 prefix-stability test.
 
 ## probe — NInfer behaviour (T0.4)
 
-`node bench/probe/probe.mjs <models|usage|stream|cache|replay|tools|thinking|lanes|evict|all>` with `npm run proxy` running (or `PROBE_BASE=<url>`). Raw responses go to `bench/probe/out/`; the `*-tools.json` files double as T4.1 test fixtures. Findings belong in `AiAgentGuide/NInferNotes.md`.
+`node bench/probe/probe.mjs <models|usage|stream|cache|replay|tools|thinking|lanes|evict|all>` with `pnpm tl:proxy` running (or `PROBE_BASE=<url>`). Raw responses go to `bench/probe/out/`; the `*-tools.json` files double as T4.1 test fixtures. Findings belong in `AiAgentGuide/NInferNotes.md`.
 
 ## fixtures — the task suite (T3.1)
 

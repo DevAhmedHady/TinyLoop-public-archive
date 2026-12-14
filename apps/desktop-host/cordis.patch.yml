@@ -2,3 +2,69 @@
     - id: remote-config
       name: '@deepseek-ai/dsh-remote-config'
       disabled: false
+
+    # TinyLoop: the local NInfer server is a first-class provider route, added as
+    # a provider row so the Models page keeps owning the `llm-pi-ai` dictionary
+    # where people add their own (BYOK) providers. The server needs no key; the
+    # OpenAI client still wants an Authorization header, so a placeholder rides here.
+    - id: llm-pi-ai-ninfer
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: ninfer
+        displayName: NInfer (local)
+        api: openai-completions
+        baseURL: http://127.0.0.1:8080/v1
+        headers:
+          Authorization: Bearer local
+        compat:
+          thinkingFormat: qwen-chat-template
+          supportsUsageInStreaming: true
+          maxTokensField: max_tokens
+        models:
+          - id: Qwen4-35B-A3B
+            name: Qwen4 35B A3B (local)
+            contextWindow: 131072
+            maxTokens: 8192
+
+# TinyLoop: new sessions start on the local model; a person's saved selection wins.
+- id: agent-default-model
+  config:
+    provider: ninfer
+    model: Qwen4-35B-A3B
+
+# TinyLoop: no plugin marketplace or plugin recommendations in the desktop app.
+- id: ui-plugin-manager
+  disabled: true
+
+- id: plugin-recommendations
+  disabled: true
+
+- id: client-ui-plugin-recommendations
+  disabled: true
+
+# TinyLoop (G3): the default agent preset runs every turn on TinyLoop's own
+# loop (`@deepseek-ai/dsh-agent-tinyloop`, a turn engine): its fixed prompt, six
+# tools, guards and exact request bytes. The preset mounts nothing because the
+# engine owns prompt and tools. "Standard" (the DeepSeek agent) stays selectable
+# per session as the fallback.
+- insert:
+    - id: agent-tinyloop
+      name: '@deepseek-ai/dsh-agent-tinyloop'
+      config:
+        preset: tinyloop
+    - id: preset-tinyloop
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: tinyloop
+        name: TinyLoop
+        description: TinyLoop's own loop, six tools and fixed prompt, for local and OpenAI-compatible models.
+        order: 0
+        plugins: []
+    # TinyLoop look and panels (Chat Redesign): theme, model-server card,
+    # Plans screen, Changes and Raw requests views, run inspector.
+    - id: ui-tinyloop
+      name: '@deepseek-ai/dsh-client-ui-tinyloop'
+
+- id: agent-preset-registry
+  config:
+    default: tinyloop

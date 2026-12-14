@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TinyLoop — New session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#ECECF0}
+a{color:#0066CC;text-decoration:none}a:hover{color:#004C99}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:"SF Mono","JetBrains Mono",ui-monospace,Consolas,monospace}
+.side-item:hover{background:rgba(0,0,0,0.05)}
+.lift:hover{box-shadow:0 10px 24px rgba(0,0,0,.1)!important}
+.folder:hover{background:#F5F5F7}
+.starter:hover{background:#F5F5F7}
+
+@keyframes tl-rise{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes tl-slide{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes tl-fade{from{opacity:0}to{opacity:1}}
+@keyframes tl-spin{to{transform:rotate(360deg)}}
+@keyframes tl-pulse{0%{box-shadow:0 0 0 0 var(--pc,rgba(255,159,10,.55))}70%{box-shadow:0 0 0 7px rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}
+@keyframes tl-blink{50%{opacity:0}}
+@keyframes tl-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes tl-shimmer{from{background-position:-200% 0}to{background-position:200% 0}}
+@keyframes tl-stripes{from{background-position:0 0}to{background-position:28px 0}}
+@keyframes tl-logo{from{transform:rotate(-180deg);opacity:0}to{transform:none;opacity:1}}
+.rise{animation:tl-rise .55s cubic-bezier(.2,.8,.2,1) both}
+.slide{animation:tl-slide .5s cubic-bezier(.2,.8,.2,1) both}
+.fill{transform-origin:left center;animation:tl-fill 1.1s cubic-bezier(.2,.8,.2,1) .3s both}
+.spin{animation:tl-spin 1s linear infinite}
+.pulse{animation:tl-pulse 1.8s ease-out infinite}
+.blink{animation:tl-blink 1s steps(1) infinite}
+.logo{animation:tl-logo .8s cubic-bezier(.2,.8,.2,1) both}
+.shimmer{background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.35) 50%,rgba(255,255,255,0) 100%) 0 0/200% 100%,#0A84FF;animation:tl-shimmer 1.8s linear infinite}
+.stripes{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 7px,rgba(255,255,255,0) 7px 14px);animation:tl-stripes .9s linear infinite}
+.shine{background:linear-gradient(90deg,#FFB340 0%,#FFE3B3 50%,#FFB340 100%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tl-shimmer 2.4s linear infinite}
+button,a,.side-item,.tool-row,.icon-btn,.folder,.starter,.row{transition:background-color .2s ease,transform .25s cubic-bezier(.3,1.6,.5,1),box-shadow .25s ease,color .2s ease}
+button:active{transform:scale(.96)}
+.lift:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.28)}
+.seg-tab:hover{background:rgba(255,255,255,.06)}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; padding: 10px; box-sizing: border-box; background: #ECECF0; color: #1D1D1F; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif; font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased">
+
+  <nav aria-label="Sidebar" class="slide" style="flex: 1 1 240px; max-width: 272px; min-width: 228px; background: rgba(246,246,249,0.82); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6); border: 1px solid rgba(0,0,0,0.07); border-radius: 22px; box-shadow: 0 12px 32px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.9); display: flex; flex-direction: column; padding: 12px; gap: 12px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 2px 4px">
+      <div style="display: flex; align-items: center; gap: 9px">
+        <span class="logo" style="width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(145deg, #2F8CFF, #0A5BD6); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,113,227,0.3)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3.2-6.4"></path><circle cx="12" cy="12" r="2.6" fill="#FFFFFF" stroke="none"></circle><path d="M17.5 3.5v3h-3"></path></svg></span>
+        <span style="display: flex; flex-direction: column; line-height: 1.2"><span style="font-weight: 600; font-size: 14px">TinyLoop</span><span style="font-size: 11px; color: #6E6E73">v0.1.0 · local</span></span>
+      </div>
+      <button aria-label="New session (Ctrl N)" title="New session · Ctrl N" class="lift" style="width: 34px; height: 34px; border: 0; border-radius: 50%; background: #0071E3; color: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,113,227,0.3)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="m13.5 6.5 4 4"></path></svg></button>
+    </div>
+    <label style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; background: rgba(0,0,0,0.05); border-radius: 12px; color: #6E6E73">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <input type="search" placeholder="Search" aria-label="Search sessions and plans" style="flex: 1; min-width: 0; border: 0; background: transparent; color: #1D1D1F; font: inherit; outline: none">
+      <span class="mono" style="font-size: 10px; color: #6E6E73; border: 1px solid rgba(0,0,0,0.12); border-radius: 6px; padding: 1px 5px">Ctrl K</span>
+    </label>
+    <div role="navigation" aria-label="Sections" style="display: flex; gap: 2px; padding: 3px; background: rgba(0,0,0,0.05); border-radius: 13px">
+      <a href="#" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 6px; border-radius: 10px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,0.1); color: #1D1D1F; font-size: 11px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Chats</a>
+      <a href="Plans.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 6px; border-radius: 10px; color: #6E6E73; font-size: 11px; font-weight: 500; position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11"></path><circle cx="5" cy="18" r="1.3"></circle></svg>Plans<span class="pulse" style="position: absolute; top: 6px; right: 22%; width: 7px; height: 7px; border-radius: 50%; background: #C93400"></span></a>
+      <a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 6px; border-radius: 10px; color: #6E6E73; font-size: 11px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg>History</a>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px; flex: 1">
+      <span style="padding: 4px 8px; font-size: 11px; font-weight: 600; color: #6E6E73; letter-spacing: 0.04em">TODAY</span>
+      <a href="Main.dc.html" class="side-item rise" style="display: block; padding: 8px 12px; border-radius: 12px; color: #1D1D1F; animation-delay: .12s"><span style="display: flex; align-items: center; gap: 8px"><span class="pulse" style="--pc: rgba(201,52,0,.45); width: 7px; height: 7px; border-radius: 50%; background: #C93400; flex: none"></span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Fix failing CartTotal test</span></span><span class="mono" style="font-size: 11px; color: #6E6E73; margin-left: 15px">TrackViewV2 · running</span></a>
+      <a href="#" class="side-item rise" style="display: block; padding: 8px 12px; border-radius: 12px; color: #1D1D1F; animation-delay: .18s"><span style="display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Probe NInfer cache reuse</span><span class="mono" style="font-size: 11px; color: #6E6E73">TinyLoop · 5h</span></a>
+    </div>
+    <div style="background: rgba(255,255,255,0.75); border: 1px solid rgba(0,0,0,0.06); border-radius: 16px; padding: 10px 12px; display: flex; align-items: center; gap: 8px">
+      <span class="pulse" style="--pc: rgba(36,138,61,.45); width: 8px; height: 8px; border-radius: 50%; background: #248A3D; flex: none"></span>
+      <span style="flex: 1; display: flex; flex-direction: column; line-height: 1.25"><span style="font-size: 12px; font-weight: 500">NInfer online</span><span style="font-size: 11px; color: #6E6E73">Qwen4 35B A3B</span></span>
+      <a href="Settings.dc.html" aria-label="Settings" class="icon-btn" style="width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #6E6E73"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg></a>
+    </div>
+  </nav>
+
+  <main class="rise" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 24px; box-sizing: border-box; background: #FFFFFF; border: 1px solid rgba(0,0,0,0.06); border-radius: 22px; box-shadow: 0 8px 28px rgba(0,0,0,0.06); animation-delay: .05s">
+    <div style="width: 100%; max-width: 680px; display: flex; flex-direction: column; gap: 28px">
+      <div class="rise" style="text-align: center; animation-delay: .1s">
+        <h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.025em">What are we working on?</h1>
+        <p style="margin: 6px 0 0; font-size: 14px; color: #6E6E73">Pick a folder, then chat or run a plan. Starts with 864 tokens of context.</p>
+      </div>
+
+      <section aria-label="Folder" class="rise" style="border: 1px solid rgba(0,0,0,0.1); border-radius: 20px; overflow: hidden; animation-delay: .18s">
+        <a href="#" class="folder" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: #1D1D1F; background: #F5F8FF; border-bottom: 1px solid rgba(0,0,0,0.07)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0066CC" stroke-width="1.8" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"></path></svg>
+          <span style="flex: 1; min-width: 0"><span style="font-weight: 600">TrackViewV2</span> <span class="mono" style="font-size: 11px; color: #6E6E73">~/source/repos/TrackViewV2</span></span>
+          <span class="mono" style="font-size: 11px; color: #6E6E73">⎇ master · clean</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0066CC" stroke-width="2.6" role="img" aria-label="Selected"><path d="m5 12 5 5 9-10"></path></svg>
+        </a>
+        <a href="#" class="folder" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: #1D1D1F; border-bottom: 1px solid rgba(0,0,0,0.07)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6E73" stroke-width="1.8" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"></path></svg>
+          <span style="flex: 1; min-width: 0"><span style="font-weight: 500">ClinicCare</span> <span class="mono" style="font-size: 11px; color: #6E6E73">~/source/repos/ClinicCare</span></span>
+          <span class="mono" style="font-size: 11px; color: #B25000">⎇ develop · 3 changed</span>
+          <span style="width: 14px"></span>
+        </a>
+        <a href="#" class="folder" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: #0066CC">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          <span style="flex: 1">Open another folder…</span>
+          <span class="mono" style="font-size: 11px; color: #6E6E73">Ctrl O</span>
+        </a>
+      </section>
+
+      <form class="rise" style="background: #FFFFFF; border: 1px solid rgba(0,0,0,0.12); border-radius: 26px; box-shadow: 0 10px 30px rgba(0,0,0,0.08), 0 0 0 4px rgba(0,113,227,0.08); animation-delay: .26s">
+        <label for="q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+        <textarea id="q" rows="3" placeholder="Describe the task — / commands, @ files" style="display: block; width: 100%; box-sizing: border-box; resize: none; border: 0; background: transparent; color: #1D1D1F; font: inherit; font-size: 15px; padding: 14px 16px 4px; outline: none"></textarea>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px 8px">
+          <button style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: #F2F2F5; font-size: 12px">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#248A3D" stroke-width="2" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path></svg>Workspace write</button>
+          <button style="height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: #F2F2F5; font-size: 12px">Load AGENTS.md</button>
+          <span style="flex: 1"></span>
+          <button style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; font-size: 12px">Qwen4 35B A3B <span style="color: #6E6E73">local</span>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#6E6E73" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <button aria-label="Send" class="lift" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: #0071E3; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+        </div>
+      </form>
+
+      <div class="rise" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; animation-delay: .34s">
+        <a href="Plans.dc.html" class="starter lift" style="display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid rgba(0,0,0,0.1); border-radius: 18px; color: #1D1D1F">
+          <span style="font-weight: 600">Run a plan</span><span style="font-size: 12px; color: #6E6E73">Execute a Claude-written plan.yaml step by step</span></a>
+        <a href="#" class="starter lift" style="display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid rgba(0,0,0,0.1); border-radius: 18px; color: #1D1D1F">
+          <span style="font-weight: 600">Fix failing tests</span><span style="font-size: 12px; color: #6E6E73">Run the suite, find the cause, patch it</span></a>
+        <a href="#" class="starter lift" style="display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid rgba(0,0,0,0.1); border-radius: 18px; color: #1D1D1F">
+          <span style="font-weight: 600">Explain this repo</span><span style="font-size: 12px; color: #6E6E73">Map projects, entry points and tests</span></a>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

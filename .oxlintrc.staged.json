@@ -17,6 +17,7 @@
     "**/*.js",
     "**/*.mjs",
     "**/*.config.ts",
-    "packages/client/tsdown.client.ts"
+    "packages/client/tsdown.client.ts",
+    "packages/tinyloop/cli/**"
   ]
 }

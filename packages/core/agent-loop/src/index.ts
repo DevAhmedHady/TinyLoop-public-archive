@@ -31,6 +31,7 @@ import { ReactLoopAgent } from './agent.ts'
 import { inboxProjectionDefinition, type InboxProjectionState } from './inbox.ts'
 import { DEFAULT_MAX_PARALLEL_TOOL_CALLS } from './constants.ts'
 import type {} from './runtime-context.ts'
+import type { TurnEngine } from './turn-engine.ts'
 
 /** Fiber states that cannot own or serve a new lifecycle. */
 const INACTIVE_STATES: ReadonlySet<FiberState> = new Set([
@@ -157,6 +158,7 @@ declare module '@deepseek-ai/cordis' {
 }
 
 export { DEFAULT_MAX_PARALLEL_TOOL_CALLS }
+export type { TurnEngine, TurnEngineAttempt, TurnEngineRun, TurnEngineStep } from './turn-engine.ts'
 
 /** Agent-loop plugin configuration. */
 export interface Config {
@@ -196,6 +198,8 @@ export class AgentLoop extends Service {
     createFromData: (ownerCtx, data, options) => this.createFromData(ownerCtx, data, options),
   }
   private modelProjectionHandle!: ProjectionHandle<ModelSelectionProjectionState>
+  /** Registered turn engines (TinyLoop G3.3), asked in registration order. */
+  private readonly turnEngines: TurnEngine[] = []
   private inboxProjectionHandle!: ProjectionHandle<InboxProjectionState>
 
   constructor(ctx: Context, config: Config)
@@ -220,6 +224,29 @@ export class AgentLoop extends Service {
     ctx.effect(() => ctx.agents.setFactory(this.factory), 'agentLoop.setFactory()')
     ctx.systemPrompt.variable('provider', context => context.modelSelection?.provider ?? context.agent?.options.provider)
     ctx.systemPrompt.variable('model', context => context.modelSelection?.model ?? context.agent?.options.model)
+  }
+
+  /**
+   * Register an engine that runs the steps of the turns it accepts. The caller
+   * owns the returned disposer (use it as a Cordis effect).
+   * @param engine - the engine to consult at the start of every turn.
+   * @returns a disposer that unregisters the engine.
+   */
+  setTurnEngine(engine: TurnEngine): () => void {
+    this.turnEngines.push(engine)
+    return () => {
+      const index = this.turnEngines.indexOf(engine)
+      if (index >= 0) this.turnEngines.splice(index, 1)
+    }
+  }
+
+  /**
+   * The engine that runs `agent`'s next turn, if any accepts it.
+   * @param agent - Agent about to open a turn.
+   * @returns the first accepting engine, or undefined for the loop's own steps.
+   */
+  turnEngineFor(agent: ReactLoopAgent): TurnEngine | undefined {
+    return this.turnEngines.find(engine => engine.accepts(agent))
   }
 
   /**

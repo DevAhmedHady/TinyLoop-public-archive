@@ -1,0 +1,113 @@
+/*
+ * TinyLoop window layout (Chat Redesign): the sidebar, the conversation and the
+ * right sidebar float as rounded panels on the window colour, and the view tabs
+ * become a pill switch. The shell's classes are CSS Modules named
+ * `<hash>_<name>`, so they are matched by name; when a class is renamed
+ * upstream the rule stops matching and the stock look stays.
+ */
+
+body {
+  background: var(--tl-window);
+}
+
+/* The frame: window colour, a gap around and between the panels. */
+[class*="_frame"]:has(> [class*="_sidebarCol"]) {
+  background: var(--tl-window) !important;
+  padding-left: 10px;
+  padding-right: 10px;
+  padding-bottom: 10px;
+  column-gap: 10px;
+}
+
+html:not([data-windows-titlebar]) [class*="_frame"]:has(> [class*="_sidebarCol"]) {
+  padding-top: 10px;
+}
+
+[data-windows-titlebar] [class*="_frame"]:has(> [class*="_sidebarCol"])::before {
+  background: var(--tl-window) !important;
+}
+
+[class*="_frame"] > [class*="_sidebarCol"] {
+  border: 0.5px solid var(--tl-border) !important;
+  border-radius: 22px;
+  background: var(--tl-sidebar) !important;
+  /* No backdrop-filter here: it would make this column the containing block of the
+     sidebar's position: fixed collapse button, which then lands on the brand mark. */
+}
+
+[class*="_frame"] > [class*="_centerCol"] {
+  border: 0.5px solid var(--tl-border) !important;
+  border-radius: 22px !important;
+  background: var(--tl-panel) !important;
+  box-shadow: var(--tl-shadow);
+}
+
+/* The right pane's wrappers are display: contents; the tab host is the visible panel. */
+[class*="_frame"] > [class*="_rightbarCol"] [class*="_tabHost"][class*="_pane"]:not([class*="_tabHost"] *) {
+  border: 0.5px solid var(--tl-border) !important;
+  border-radius: 22px !important;
+  overflow: hidden;
+  background: var(--tl-panel) !important;
+  box-shadow: var(--tl-shadow);
+}
+
+/* View tabs as a pill switch. */
+[class*="_viewTabs"] {
+  gap: 2px !important;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--tl-card);
+  min-height: 0 !important;
+}
+
+[class*="_viewTabs"] > button {
+  margin: 0 !important;
+  padding: 5px 14px !important;
+  min-height: 0 !important;
+  border-radius: 999px;
+  color: var(--tl-text-2);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+[class*="_viewTabs"] > button::after {
+  display: none;
+}
+
+[class*="_viewTabs"] > button[class*="_tabActive"] {
+  background: var(--tl-card-strong);
+  color: var(--tl-text);
+  font-weight: 600;
+}
+
+/* User bubble: the design's speech-bubble corner. */
+[class*="_userRow"] [class*="_bubble"] {
+  border-radius: 20px 20px 6px 20px;
+}
+
+/* Buttons press in. */
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="_viewTabs"] > button {
+    transition: none;
+  }
+
+  button:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Blank home: centred headline, no preview badge (the design has neither the mark nor the badge). */
+[class*="_previewBadge"] { display: none !important; }
+[class*="_fishHitbox"] { display: none !important; }
+[class*="_stack"] > [class*="_headline"] { justify-content: center; text-align: center; }
+[class*="_stack"] > [class*="_headline"] [class*="_titleGroup"] { justify-content: center; }
+[data-composer-dock]:has(> [class*="_starters"]) { display: block; }
+
+/* Room around the right pane so it floats like the other two. */
+[class*="_frame"] > [class*="_rightbarCol"] {
+  padding: 0 10px 10px 0;
+  box-sizing: border-box;
+}

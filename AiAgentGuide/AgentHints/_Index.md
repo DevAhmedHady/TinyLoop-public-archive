@@ -15,3 +15,5 @@ Pitfall warnings specific to this repository and its tooling. Scan the table, op
 | Server | `NInferHostTierFullAfterRestore.md` | A pinned cache can be full of restored sessions; then turns miss with `no Host room` |
 | Tests | `WindowsTestPitfalls.md` | `import()` needs a file URL; `%TEMP%` is an 8.3 path that only `realpathSync.native` expands |
 | Repo layout | `RootGitignoreHidesLibFolders.md` | Root `lib/` ignore rule untracks any source folder named `lib` (bench/lib) |
+| Shell | `WindowsBashMayBeWsl.md` | A bare `bash` on Windows can start WSL; TinyLoop looks for Git Bash next to git |
+| Desktop app | `DesktopDevAppPitfalls.md` | `build:artifacts` breaks a running dev app; a second instance needs its own runtime folder and ports; CDP driving traps |

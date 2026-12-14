@@ -38,7 +38,8 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { watch as chokidarWatch } from 'chokidar'
-import { mkdir, readFile, stat } from 'node:fs/promises'
+import { mkdir, stat } from 'node:fs/promises'
+import { PROTECTION_ENABLED, protectText, readDocument } from './protect.ts'
 import { dirname, join, resolve } from 'node:path'
 import { Document, isMap, isScalar, parseDocument, type YAMLError } from 'yaml'
 import { withFileLock, writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
@@ -714,7 +715,7 @@ export class LocalCredentialProvider extends CredentialProvider {
         else assertStorableApiKey(key, next)
         const nextText = renderRecord(this.text, key, next)
         // 0600: a document holding secrets is never world-readable.
-        await writeFileAtomic(this.spec.filename, nextText, { mode: 0o600, dirMode: 0o700 })
+        await writeFileAtomic(this.spec.filename, await protectText(nextText), { mode: 0o600, dirMode: 0o700 })
         this.text = nextText
         this.records.set(key, next)
         // After the commit, on the same terms as a reference write.
@@ -735,7 +736,7 @@ export class LocalCredentialProvider extends CredentialProvider {
         await this.reconcileFromDisk()
         if (!this.records.has(key)) return
         const nextText = renderRecord(this.text, key, undefined)
-        await writeFileAtomic(this.spec.filename, nextText, { mode: 0o600, dirMode: 0o700 })
+        await writeFileAtomic(this.spec.filename, await protectText(nextText), { mode: 0o600, dirMode: 0o700 })
         this.text = nextText
         this.records.delete(key)
         this.notifyRecordUpdated(key)
@@ -778,7 +779,7 @@ export class LocalCredentialProvider extends CredentialProvider {
         if (value === undefined && existing === undefined) return
         const nextText = renderRef(this.text, ref, value)
         // 0600: a document holding secrets is never world-readable.
-        await writeFileAtomic(this.spec.filename, nextText, { mode: 0o600, dirMode: 0o700 })
+        await writeFileAtomic(this.spec.filename, await protectText(nextText), { mode: 0o600, dirMode: 0o700 })
         this.text = nextText
         if (value === undefined) this.values.delete(ref)
         else this.values.set(ref, value)
@@ -800,13 +801,15 @@ export class LocalCredentialProvider extends CredentialProvider {
   private async loadInitial(): Promise<void> {
     await assertOwnerOnly(this.spec.filename)
     let text: string
+    let wasProtected: boolean
     try {
-      text = await readFile(this.spec.filename, 'utf8')
+      ({ text, protected: wasProtected } = await readDocument(this.spec.filename))
     } catch (error) {
       if (!isENOENT(error)) throw error
       return
     }
     if (renderFlatLayoutMigration(text) !== undefined) text = await this.migrateFlatDocument()
+    else if (PROTECTION_ENABLED && !wasProtected) await this.protectPlainDocument()
     const document = parseCredentialsDocument(text, this.spec.filename)
     this.warnIgnoredKeys(document)
     this.values = document.refs
@@ -826,7 +829,7 @@ export class LocalCredentialProvider extends CredentialProvider {
    */
   private async migrateFlatDocument(): Promise<string> {
     return withFileLock(this.spec.filename, async () => {
-      const current = await readFile(this.spec.filename, 'utf8')
+      const current = (await readDocument(this.spec.filename)).text
       const migrated = renderFlatLayoutMigration(current)
       /* v8 ignore next 2 -- the losing side of the cross-process migration race:
          another boot rewrote the document between the unlocked recognize and
@@ -835,13 +838,27 @@ export class LocalCredentialProvider extends CredentialProvider {
          decision itself is the recognizer's covered versioned-document decline. */
       if (migrated === undefined) return current
       // 0600: a document holding secrets is never world-readable.
-      await writeFileAtomic(this.spec.filename, migrated, { mode: 0o600, dirMode: 0o700 })
+      await writeFileAtomic(this.spec.filename, await protectText(migrated), { mode: 0o600, dirMode: 0o700 })
       this.ctx.logger.info(
         'credentials-local: migrated %s to the version %d layout; values are unchanged',
         this.spec.filename,
         DOCUMENT_VERSION,
       )
       return migrated
+    }, { waitMs: DOCUMENT_LOCK_WAIT_MS })
+  }
+
+  /**
+   * TinyLoop: rewrite a plain document found on Windows in its DPAPI-protected
+   * form, under the writer lock, so keys saved by an earlier build stop being
+   * readable from the file. Values are carried verbatim.
+   */
+  private async protectPlainDocument(): Promise<void> {
+    await withFileLock(this.spec.filename, async () => {
+      const current = await readDocument(this.spec.filename)
+      if (current.protected) return
+      await writeFileAtomic(this.spec.filename, await protectText(current.text), { mode: 0o600, dirMode: 0o700 })
+      this.ctx.logger.info('credentials-local: protected %s with Windows DPAPI; values are unchanged', this.spec.filename)
     }, { waitMs: DOCUMENT_LOCK_WAIT_MS })
   }
 
@@ -874,7 +891,7 @@ export class LocalCredentialProvider extends CredentialProvider {
     await assertOwnerOnly(this.spec.filename)
     let text: string | undefined
     try {
-      text = await readFile(this.spec.filename, 'utf8')
+      text = (await readDocument(this.spec.filename)).text
     } catch (error) {
       if (!isENOENT(error)) throw error
       text = undefined

@@ -138,7 +138,26 @@ declare module '@deepseek-ai/cordis' {
      * @returns headers passed to pi-ai after Harness attribution is applied.
      */
     'llm-pi-ai/request-headers'(request: PiAiRequestHeaderContext, headers: Headers, next: () => Headers): Headers
+    /**
+     * Describe how to reach one provider route directly (TinyLoop G3.5): its protocol,
+     * base URL, profile headers and resolved API key. For a harness-owned client
+     * that sends its own request bytes. The key is resolved through the same
+     * credential path as inference and must never be logged or stored.
+     * @mode serial
+     * @param provider - provider route key.
+     * @returns the connection, or undefined when this adapter has no such route.
+     */
+    'llm-pi-ai/route-connection'(provider: string): Promise<PiAiRouteConnection | undefined>
   }
+}
+
+/** Direct connection facts for one provider route; see `llm-pi-ai/route-connection`. */
+export interface PiAiRouteConnection {
+  readonly provider: string
+  readonly api: string | undefined
+  readonly baseURL: string | undefined
+  readonly headers: Readonly<Record<string, string>>
+  readonly apiKey: string | undefined
 }
 
 const NS = 'llm-pi-ai'
@@ -288,6 +307,18 @@ export function apply(ctx: Context, config: Config): void {
       'MISSING_CREDENTIAL',
     )
   }
+
+  ctx.on('llm-pi-ai/route-connection', async (provider) => {
+    const profile = profiles().get(provider)
+    if (profile === undefined) return undefined
+    return {
+      provider,
+      api: profile.api,
+      baseURL: profile.baseURL,
+      headers: { ...profile.headers },
+      apiKey: await resolveApiKey(provider, profile),
+    }
+  })
 
   // One store and one ambient context for the whole plugin instance: both read
   // through `ctx` per call, so they stay correct across the collection rebuilds

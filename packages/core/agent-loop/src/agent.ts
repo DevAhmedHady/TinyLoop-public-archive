@@ -40,6 +40,9 @@ import type { Context } from '@deepseek-ai/cordis'
 import { ReactLoopInbox, type InboxProjectionState } from './inbox.ts'
 import { RuntimeContextProjection } from './runtime-context.ts'
 import { AssistantStreamAttempt } from './assistant-stream.ts'
+import type { TurnEngine, TurnEngineAttempt, TurnEngineRun, TurnEngineStep } from './turn-engine.ts'
+import { createToolResultMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
+import type { ToolCallId } from '@deepseek-ai/dsh-llm'
 
 /** Projected facts consumed by this driver; registration stays with the factory. */
 interface LoopProjections {
@@ -328,8 +331,17 @@ export class ReactLoopAgent implements Agent {
     phase.turn = turn
     let turnEnds: TurnEndReason | null = null
     let target: InboxTarget = 'next-turn'
+    const engine = this.loopCtx.agentLoop.turnEngineFor(this)
     try {
-      while (true) {
+      if (engine !== undefined) {
+        turnEnds = await this.engineTurn(engine, turn, signal)
+        signal.throwIfAborted()
+        if (this.inbox.nextStep.length === 0) {
+          await this.dispatch.serial('agent/turn-stopping', { turn, signal })
+          signal.throwIfAborted()
+        }
+      }
+      while (engine === undefined) {
         signal.throwIfAborted()
         const step = phase.step + 1
         const decision = await this.preStep(target, { turn, step })
@@ -418,6 +430,127 @@ export class ReactLoopAgent implements Agent {
     phase.wakeRequested = false
     phase.step = 0
     return true
+  }
+
+  /**
+   * Run one turn through a registered engine (TinyLoop G3.3). The engine owns the
+   * steps; this method owns the event shapes it records them with.
+   */
+  private async engineTurn(engine: TurnEngine, turn: number, signal: AbortSignal): Promise<TurnEndReason> {
+    /* v8 ignore next -- turn() establishes the running phase */
+    if (this.phase.kind !== 'running') throw new Error(`agent "${this.id}": engine turn outside running phase`)
+    const phase = this.phase
+    const selection = this.model.current()
+    if (selection === undefined) {
+      throw new Error(`agent "${this.id}" has no provider/model: set AgentOptions.provider and AgentOptions.model or record a model selection`)
+    }
+    const messages = this.inbox.claim('next-turn', turn)
+    let recorded = false
+    let open: TurnEngineStep | undefined
+    const record = (list: readonly UserMessage[]): void => {
+      for (const message of list) this.session.append('user/message', message, { surfaceOp: 'append' })
+    }
+    const beginStep = (): TurnEngineStep => {
+      signal.throwIfAborted()
+      open?.end()
+      const step = phase.step + 1
+      this.session.append('step/start', { turn, step })
+      phase.step = step
+      if (!recorded) {
+        record(messages)
+        recorded = true
+      }
+      let ended = false
+      let live: AssistantStreamAttempt | undefined
+      const pending = new Set<string>()
+      const handle: TurnEngineStep = {
+        turn,
+        step,
+        attempt: (): TurnEngineAttempt => {
+          const attempt = new AssistantStreamAttempt(
+            this.session.id, ++this.assistantAttemptCounter, () => ++this.assistantStreamRevision, turn, step,
+            (frame) => { this.dispatch.emit('agent/assistant-stream', { frame }) },
+          )
+          attempt.start()
+          live = attempt
+          return {
+            push: (chunk) => { attempt.push(chunk) },
+            commit: (route, usage) => {
+              const source = { provider: route.provider, model: route.model }
+              const message = createAssistantMessage({ content: attempt.blocks(), source })
+              const reported = usage ?? attempt.usage
+              attempt.settle('assistant/message', () => this.session.append('assistant/message', {
+                turn, step, message, ...reported === undefined ? {} : { usage: reported }, stream: attempt.stream,
+              }, { surfaceOp: 'append' }).seq)
+            },
+            fail: () => {
+              if (attempt.ended) return
+              const content = signal.aborted ? attempt.interruptedBlocks() : []
+              if (content.length > 0) {
+                attempt.settle('assistant/message', () => this.session.append('assistant/message', {
+                  turn, step,
+                  message: createAssistantMessage({ content, source: { provider: selection.provider, model: selection.model } }),
+                  interrupted: true,
+                  ...attempt.usage === undefined ? {} : { usage: attempt.usage },
+                  stream: attempt.stream,
+                }, { surfaceOp: 'append' }).seq)
+              } else {
+                attempt.settle('assistant/attempt', () => this.session.append('assistant/attempt', { turn, step, stream: attempt.stream }).seq)
+              }
+            },
+          }
+        },
+        toolCall: (callId, name, args) => {
+          pending.add(callId)
+          this.session.append('tool/call', { turn, step, callId: callId as ToolCallId, name, arguments: args })
+        },
+        toolResult: (callId, text, isError) => {
+          pending.delete(callId)
+          this.session.append('tool/result', {
+            turn, step,
+            message: createToolResultMessage({ callId: callId as ToolCallId, content: [{ type: 'text', text }], isError }),
+          }, { surfaceOp: 'append' })
+        },
+        note: (text) => {
+          record([createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'turn-engine-note', engine: engine.name } })])
+        },
+        end: () => {
+          if (ended) return
+          ended = true
+          if (live !== undefined && !live.ended) live.abandon()
+          // A call that never reported keeps the history well formed.
+          for (const callId of pending) {
+            this.session.append('tool/result', {
+              turn, step,
+              message: createToolResultMessage({ callId: callId as ToolCallId, content: [{ type: 'text', text: 'Tool call was interrupted.' }], isError: true }),
+            }, { surfaceOp: 'append' })
+          }
+          pending.clear()
+          this.session.append('step/end', { turn, step })
+          if (open === handle) open = undefined
+        },
+      }
+      open = handle
+      return handle
+    }
+    const run: TurnEngineRun = {
+      agent: this,
+      turn,
+      messages,
+      selection,
+      signal,
+      beginStep,
+      claimSteering: () => {
+        const claimed = this.inbox.claim('next-step', turn)
+        record(claimed)
+        return claimed
+      },
+    }
+    try {
+      return await engine.runTurn(run)
+    } finally {
+      open?.end()
+    }
   }
 
   private async step(decision: Extract<PreparedStep, { kind: 'enter' }>): Promise<StepEndReason | null> {

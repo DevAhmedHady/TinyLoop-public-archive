@@ -485,14 +485,16 @@ export async function packageTarget(
     })
   }
   await execute(invocation.unsigned ? ['run', 'build', '--profile', 'local'] : ['run', 'build:official'], buildEnv, REPOSITORY_ROOT)
-  if (target.platform === 'darwin' || target.platform === 'win32') await execute(['run', 'build:native', '--arch', target.arch], buildEnv)
+  // TinyLoop portable builds skip the shared-texture addons (MSVC); Electron Main loads them only on first use.
+  if (target.platform === 'darwin' || (target.platform === 'win32' && environment['TINYLOOP_PORTABLE'] !== '1')) await execute(['run', 'build:native', '--arch', target.arch], buildEnv)
   let preparationFailure: { error: unknown } | undefined
   const executePreparation = async (args: readonly string[], env: NodeJS.ProcessEnv, cwd?: string): Promise<void> => {
     if (preparationFailure !== undefined) throw preparationFailure.error
     try { await execute(args, env, cwd) }
     catch (error) { preparationFailure ??= { error }; throw error }
   }
-  if (target.platform === 'win32') {
+  // TinyLoop portable builds ship without the Computer Use helpers, which need MSVC.
+  if (target.platform === 'win32' && environment['TINYLOOP_PORTABLE'] !== '1') {
     const clearHelperOutput = (output: string, executable: string): void => {
       try {
         rmSync(output, { recursive: true, force: true })

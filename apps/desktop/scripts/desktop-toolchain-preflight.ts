@@ -55,6 +55,8 @@ async function probeWindowsInstallerToolchain(environment: NodeJS.ProcessEnv): P
   catch (error) {
     failures.push({ tool: 'pwsh', detail: `PowerShell 7 with Authenticode support must be available on PATH: ${error instanceof Error ? error.message : String(error)}` })
   }
+  // TinyLoop portable builds compile no Windows helper and no installer UI, so they need no MSVC.
+  if (environment['TINYLOOP_PORTABLE'] === '1') return failures
   const programFiles = environment['ProgramFiles(x86)']
   const vswhere = programFiles === undefined
     ? undefined
