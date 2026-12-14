@@ -10,6 +10,7 @@ First local release of the TinyLoop harness (npm package/CLI `tinyloop`). Design
 - **Plan executor (M2):** plan schema and `tinyloop check` (`PLAN_FORMAT.md`); a deterministic first message per step; each plan runs on a `tinyloop/<plan>` branch in its own git worktree; executor-run verify, scope check against `allowed_paths`, repair turns; a commit per successful step, `.failed.patch` and reset on failure; `status.jsonl`, `STATUS.md` and per-step transcripts; `run`, `--from`, `step`, `status`, resume that skips finished steps, exit codes 0/2/3; a back-end interface with the built-in loop as default and pi/dsh as external processes.
 - **Hardening (M4):** tool-call repair and text fallback, unknown-tool and `length` handling; guards for repeated calls, no progress and `needs_claude`; Windows process-tree kill, `-EncodedCommand` quoting, UTF-8 output, long paths; a shell deny-list (also blocks `git commit/rebase/merge/switch`).
 - **Optional (M5):** opt-in `AGENTS.md` loading capped at 2,000 characters; the `/tinyloop-plan` Claude Code command.
+- **Windows executable:** `npm run build:exe` makes `dist/tinyloop-0.1.0-win-x64.exe` (Node single executable application, Node 26.13 inside, about 96 MB), checked without Node on PATH: `--version`, `--help`, `dump-request`, `check`, and one real step on the `ok` fixture.
 - **Bench (not in the package):** byte-faithful logging proxy and prefix analyzer (now also timing the first generated token); NInfer probe; 12 fixture repositories (4 .NET, 4 TypeScript, 4 generic) plus `ok` and a 10/50-step `long-run`; suite runner and report; acceptance scripts for M1, the long runs and cache reuse; a local pi baseline setup in `bench/baseline/pi`.
 
 ### Measured so far (NInfer, Qwen4-35B-A3B, RTX 3090)
@@ -25,4 +26,4 @@ First local release of the TinyLoop harness (npm package/CLI `tinyloop`). Design
 - Cache-dependent checks are pending: T1.8's ≥ 95% cache reuse failed only because NInfer's Host tier was full of sessions restored at start (`AiAgentGuide/NInferNotes.md`); T3.3 (suite), T3.4 (cache across steps) and T4.5 (50-step run) wait until it is freed.
 - The dsh back end is a placeholder command line (T0.6 not done).
 - Tested on Node v26.13 (the package needs `>=22`). The developer's machine has only .NET 10, so the net8.0 fixtures need `DOTNET_ROLL_FORWARD=Major`.
-- The package is private: build it with `npm pack`, it is not published.
+- The package is private: build it with `npm pack`, it is not published. The exe is not code-signed, so Windows SmartScreen may warn on first run.

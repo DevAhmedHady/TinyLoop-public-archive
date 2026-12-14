@@ -13,6 +13,14 @@ npm test            # unit tests, no server needed
 npm link            # puts `tinyloop` on PATH
 ```
 
+### Windows executable (no Node needed)
+
+```powershell
+npm run build:exe   # -> dist\tinyloop-<version>-win-x64.exe (about 96 MB, Node built in)
+```
+
+`sea/build.mjs` builds a Node single executable application with the running Node (`node --build-sea`, Node 25.5+). The compiled harness and `yaml` are embedded; `sea/launcher.cjs` unpacks them once to `%LOCALAPPDATA%\tinyloop\app-<version>-<hash>\` and runs from there. Put the exe on PATH or call it by path; git and ripgrep are still needed. The exe is not code-signed.
+
 ## Configure
 
 Optional `tinyloop.config.yaml` in the working directory (or `--config <file>`); see `tinyloop.config.example.yaml`. Defaults: `baseUrl: http://127.0.0.1:8080/v1`, `model: Qwen4-35B-A3B`, thinking off, PowerShell.
