@@ -1,0 +1,14 @@
+# AgentHints index
+
+Pitfall warnings specific to this repository and its tooling. Scan the table, open only the files that match your work. Not rules, not a checklist.
+
+| Theme | Hint | One line |
+|---|---|---|
+| Repo layout | `ClaudeMdSymlinksAreTextOnWindows.md` | Upstream `CLAUDE.md` files are git symlinks; on this Windows clone they are 9-byte text files |
+| Token cost | `SnapshotsAreTheTokenGroundTruth.md` | Measure prompt and schema size from `snapshots/**` sidecars, not by running dsh |
+| Token cost | `ToolOutputCapsLiveInThreePlaces.md` | Output size is set by the spill policy, each tool's own limit, and the pruner |
+| Cache | `PrefixCacheBreakers.md` | What in dsh rewrites the request prefix or opens a second lane |
+| Providers | `DshOpenAiRouteIsPiAi.md` | dsh's OpenAI-compatible provider is pi's library; the native one speaks Anthropic Messages |
+| Build | `DshNeedsNode24AndPnpm11.md` | Stock dsh will not install on Node 22; Windows native modules are a further risk |
+| Tooling | `ConnectedFolderShellIsSlowOnThisRepo.md` | Remote shells time out on `git status` or `find` over 26,000 files |
+| Server | `NInferHostCacheNeedsFreeRam.md` | The prefix cache silently turns off when Windows refuses the pinned RAM |
