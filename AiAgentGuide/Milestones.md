@@ -4,7 +4,7 @@ Source plan: `LeanHarnessPlan.md` (section numbers below point into it). This fi
 
 ## NEXT TASK
 
-**T0.3 — Analysis script** (milestone M0).
+**T0.4 — NInfer probe** (milestone M0).
 
 ## How to use this file
 
@@ -34,7 +34,7 @@ Done when: `ninfer-notes.md` is written and pi's numbers on this machine are rec
 |---|---|---|---|---|
 | T0.1 | Scaffold the repo: Node 22, TypeScript, `yaml` dependency, `NOTICE`, git init, layout from Appendix B | D1, D2 | done | 2026-12-14: scaffold at repo root (repo already under git); `npm install` + `tsc` clean |
 | T0.2 | Logging proxy on `127.0.0.1:8081` forwarding to `:8080`, byte-faithful; saves every request body and response usage | T0.1 | done | 2026-12-14: `bench/proxy/proxy.mjs` (`npm run proxy`), smoke-tested byte-identical; verified against the live NInfer on `:8080` (model `Qwen4-35B-A3B`, reports `usage` incl. `cached_tokens` without `stream_options`) |
-| T0.3 | Analysis script: prefix hash per request, byte-prefix check against the previous request, body size, server token counts | T0.2 | todo | |
+| T0.3 | Analysis script: prefix hash per request, byte-prefix check against the previous request, body size, server token counts | T0.2 | done | 2026-12-14: `bench/proxy/analyze.mjs`; append-only check compares previous `messages` bytes minus closing `]`; exit 0/1/2 = stable/diverged/bad-input; smoke-tested both paths |
 | T0.4 | NInfer probe: `stream_options.include_usage`, cached-token reporting, tool-call shape (good and malformed), accepted thinking switch, checkpoint timing and eviction, second-lane interference; write `docs/ninfer-notes.md` | T0.2 | todo | Check `pinned Host tier` in the server log first (`AgentHints/NInferHostCacheNeedsFreeRam.md`) |
 | T0.5 | pi baseline: install pi, find its non-interactive flags, run 3 tasks through the proxy, record tokens and time | T0.3 | todo | |
 | T0.6 | Optional: dsh lean-profile baseline (Appendix A) | T0.3 | todo | Needs Node 24 and pnpm 11 (`AgentHints/DshNeedsNode24AndPnpm11.md`); skippable |

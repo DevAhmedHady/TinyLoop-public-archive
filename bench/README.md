@@ -24,3 +24,23 @@ Per run it creates `.tinyloop/proxy/<run-id>/` (override with `PROXY_LOG_DIR`):
 
 Other env: `PROXY_PORT`, `PROXY_TARGET_HOST`, `PROXY_TARGET_PORT`. Upstream
 failure returns HTTP 502 with the error named; nothing else is modified.
+
+## analyze — prefix/token analysis (T0.3, plan §7.2)
+
+`node bench/proxy/analyze.mjs <logDir> [--out <file.json>]` reads one proxy
+run and prints a per-request table, writing the same data as JSON
+(`<logDir>/analysis.json` by default). Per chat-completions request it
+reports:
+
+- SHA-256 of the full body and of the raw `messages` value (extracted as raw
+  bytes, never re-serialized).
+- The append-only check: the previous request's `messages` serialization minus
+  its closing `]` must be a byte prefix of this one, with the next byte `,` or
+  end-of-array — messages may only be appended, never edited or dropped.
+- Whether the raw `tools` value is unchanged from the baseline request.
+- Body size and the server-reported `prompt_tokens`, `cached_tokens`,
+  `completion_tokens`.
+
+Exit code: 0 when the whole chain is append-only with stable tools, 1 when any
+request diverges (the report names the first breaking request and byte), 2 on
+bad input. Use it as the pass/fail signal for the §7.3 prefix-stability test.
