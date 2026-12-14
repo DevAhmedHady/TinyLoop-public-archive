@@ -1,0 +1,11 @@
+diff --git a/src/App/Pager.cs b/src/App/Pager.cs
+index 689304f..6f8321b 100644
+--- a/src/App/Pager.cs
++++ b/src/App/Pager.cs
+@@ -3,5 +3,5 @@ namespace App;
+ public static class Pager
+ {
+     /// <summary>Number of pages needed for totalItems at pageSize per page.</summary>
+-    public static int TotalPages(int totalItems, int pageSize) => totalItems / pageSize;
++    public static int TotalPages(int totalItems, int pageSize) => (totalItems + pageSize - 1) / pageSize;
+ }

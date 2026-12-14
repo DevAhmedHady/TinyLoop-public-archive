@@ -1,0 +1,41 @@
+diff --git a/src/App/CustomerRepo.cs b/src/App/CustomerRepository.cs
+similarity index 83%
+rename from src/App/CustomerRepo.cs
+rename to src/App/CustomerRepository.cs
+index 615a1aa..1fbff93 100644
+--- a/src/App/CustomerRepo.cs
++++ b/src/App/CustomerRepository.cs
+@@ -5,7 +5,7 @@ public interface ICustomerStore
+     string? Find(int id);
+ }
+ 
+-public class CustomerRepo : ICustomerStore
++public class CustomerRepository : ICustomerStore
+ {
+     private readonly Dictionary<int, string> _data = new() { [1] = "Nour" };
+     public string? Find(int id) => _data.TryGetValue(id, out var n) ? n : null;
+diff --git a/src/App/Factory.cs b/src/App/Factory.cs
+index d51f896..be6eb8f 100644
+--- a/src/App/Factory.cs
++++ b/src/App/Factory.cs
+@@ -2,5 +2,5 @@ namespace App;
+ 
+ public static class Factory
+ {
+-    public static Greeter CreateGreeter() => new(new CustomerRepo());
++    public static Greeter CreateGreeter() => new(new CustomerRepository());
+ }
+diff --git a/src/App/Greeter.cs b/src/App/Greeter.cs
+index 5f727ec..429bcc8 100644
+--- a/src/App/Greeter.cs
++++ b/src/App/Greeter.cs
+@@ -2,7 +2,7 @@ namespace App;
+ 
+ public class Greeter
+ {
+-    private readonly CustomerRepo _repo;
+-    public Greeter(CustomerRepo repo) => _repo = repo;
++    private readonly CustomerRepository _repo;
++    public Greeter(CustomerRepository repo) => _repo = repo;
+     public string Greet(int id) => $"Hello, {_repo.Find(id) ?? "guest"}";
+ }

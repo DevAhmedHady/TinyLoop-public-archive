@@ -1,0 +1,8 @@
+{
+  "name": "tinyloop-pi-baseline",
+  "private": true,
+  "description": "Local install of the pi coding agent for the T0.5 baseline (bench/baseline/pi/README.md). Not part of the harness.",
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0"
+  }
+}

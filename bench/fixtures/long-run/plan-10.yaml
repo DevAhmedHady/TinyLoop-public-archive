@@ -1,0 +1,170 @@
+# Long-run fixture, 10 small steps (TaskPlans/M2.md T2.7, M4.md T4.5).
+# The runner copies seed/ to <tmp>/repo and this file to <tmp>/plan-10.yaml.
+plan: long-run-10
+repo: ./repo
+defaults:
+  max_turns: 20
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+  wall_clock_s: 600
+steps:
+- id: s01
+  title: Add clamp
+  instructions: 'Create src/clamp.ts exporting `function clamp(value: number, min: number, max: number): number`
+    that returns value limited to the range [min, max]. Examples: clamp(5, 0, 3) is 3; clamp(-1, 0, 3) is 0. Create
+    test/clamp.test.ts with at least two node:test cases importing from ''../src/clamp.ts''. Add the line `export
+    { clamp } from ''./clamp.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node
+    runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/clamp.ts
+  - test/clamp.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs clamp
+  - npm test
+- id: s02
+  title: Add sum
+  instructions: 'Create src/sum.ts exporting `function sum(values: number[]): number` that returns the sum of the
+    numbers; 0 for an empty array. Examples: sum([1, 2, 3]) is 6; sum([]) is 0. Create test/sum.test.ts with at
+    least two node:test cases importing from ''../src/sum.ts''. Add the line `export { sum } from ''./sum.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/sum.ts
+  - test/sum.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs sum
+  - npm test
+- id: s03
+  title: Add mean
+  instructions: 'Create src/mean.ts exporting `function mean(values: number[]): number` that returns the arithmetic
+    mean; 0 for an empty array. Examples: mean([1, 2, 3, 4]) is 2.5; mean([]) is 0. Create test/mean.test.ts with
+    at least two node:test cases importing from ''../src/mean.ts''. Add the line `export { mean } from ''./mean.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/mean.ts
+  - test/mean.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs mean
+  - npm test
+- id: s04
+  title: Add maxOf
+  instructions: 'Create src/maxOf.ts exporting `function maxOf(values: number[]): number | null` that returns the
+    largest number, or null for an empty array. Examples: maxOf([3, 9, 2]) is 9; maxOf([]) is null. Create test/maxOf.test.ts
+    with at least two node:test cases importing from ''../src/maxOf.ts''. Add the line `export { maxOf } from ''./maxOf.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/maxOf.ts
+  - test/maxOf.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs maxOf
+  - npm test
+- id: s05
+  title: Add minOf
+  instructions: 'Create src/minOf.ts exporting `function minOf(values: number[]): number | null` that returns the
+    smallest number, or null for an empty array. Examples: minOf([3, 9, 2]) is 2; minOf([]) is null. Create test/minOf.test.ts
+    with at least two node:test cases importing from ''../src/minOf.ts''. Add the line `export { minOf } from ''./minOf.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/minOf.ts
+  - test/minOf.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs minOf
+  - npm test
+- id: s06
+  title: Add isEven
+  instructions: 'Create src/isEven.ts exporting `function isEven(n: number): boolean` that returns true when the
+    integer n is even. Examples: isEven(4) is true; isEven(7) is false. Create test/isEven.test.ts with at least
+    two node:test cases importing from ''../src/isEven.ts''. Add the line `export { isEven } from ''./isEven.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/isEven.ts
+  - test/isEven.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs isEven
+  - npm test
+- id: s07
+  title: Add factorial
+  instructions: 'Create src/factorial.ts exporting `function factorial(n: number): number` that returns n! for an
+    integer n >= 0 (factorial(0) is 1). Examples: factorial(0) is 1; factorial(5) is 120. Create test/factorial.test.ts
+    with at least two node:test cases importing from ''../src/factorial.ts''. Add the line `export { factorial }
+    from ''./factorial.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs
+    directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/factorial.ts
+  - test/factorial.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs factorial
+  - npm test
+- id: s08
+  title: Add fib
+  instructions: 'Create src/fib.ts exporting `function fib(n: number): number` that returns the n-th Fibonacci number
+    with fib(0)=0, fib(1)=1. Examples: fib(0) is 0; fib(1) is 1. Create test/fib.test.ts with at least two node:test
+    cases importing from ''../src/fib.ts''. Add the line `export { fib } from ''./fib.ts'';` to src/index.ts (keep
+    the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/fib.ts
+  - test/fib.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs fib
+  - npm test
+- id: s09
+  title: Add gcd
+  instructions: 'Create src/gcd.ts exporting `function gcd(a: number, b: number): number` that returns the greatest
+    common divisor of two non-negative integers. Examples: gcd(12, 18) is 6; gcd(7, 5) is 1. Create test/gcd.test.ts
+    with at least two node:test cases importing from ''../src/gcd.ts''. Add the line `export { gcd } from ''./gcd.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/gcd.ts
+  - test/gcd.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs gcd
+  - npm test
+- id: s10
+  title: Add lcm
+  instructions: 'Create src/lcm.ts exporting `function lcm(a: number, b: number): number` that returns the least
+    common multiple of two positive integers. Examples: lcm(4, 6) is 12; lcm(3, 7) is 21. Create test/lcm.test.ts
+    with at least two node:test cases importing from ''../src/lcm.ts''. Add the line `export { lcm } from ''./lcm.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/lcm.ts
+  - test/lcm.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs lcm
+  - npm test

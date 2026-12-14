@@ -1,0 +1,88 @@
+{
+  "thinkingOff": {
+    "turn1": {
+      "status": 200,
+      "ms": 1900,
+      "ttfbMs": 49,
+      "ttftMs": 1683,
+      "usage": {
+        "completion_tokens": 38,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 3118,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 3156
+      },
+      "content": "I can only read files that are in my current directory. Could you please provide the full path to the notes.txt file, or let me know if it's in a specific location?"
+    },
+    "toolCalls": [],
+    "reasoningChars": 0,
+    "turn2": {
+      "status": 200,
+      "ms": 1644,
+      "ttfbMs": 4,
+      "ttftMs": 1420,
+      "usage": {
+        "completion_tokens": 53,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 3168,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 3221
+      },
+      "content": "I don't see a file path in your response. Could you please tell me the full path to the notes.txt file you'd like me to read? For example, it might be something like `/home/user/notes.txt` or `./notes"
+    }
+  },
+  "thinkingOn": {
+    "turn1": {
+      "status": 200,
+      "ms": 1487,
+      "ttfbMs": 10,
+      "ttftMs": 1351,
+      "usage": {
+        "completion_tokens": 36,
+        "completion_tokens_details": {
+          "reasoning_tokens": 11
+        },
+        "prompt_tokens": 3117,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 3153
+      },
+      "content": ""
+    },
+    "toolCalls": [
+      {
+        "id": "call_c898634d4bf0219a",
+        "name": "read",
+        "arguments": "{\"path\":\"notes.txt\"}"
+      }
+    ],
+    "reasoningChars": 40,
+    "turn2": {
+      "status": 200,
+      "ms": 1617,
+      "ttfbMs": 6,
+      "ttftMs": 1344,
+      "usage": {
+        "completion_tokens": 63,
+        "completion_tokens_details": {
+          "reasoning_tokens": 18
+        },
+        "prompt_tokens": 3159,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 3222
+      },
+      "content": "I've read the file. Here's its contents:\n\n```\nline 1: hello\n```\n\nThe file contains just a single line. Let me know if you'd like me to do anything with it."
+    }
+  }
+}

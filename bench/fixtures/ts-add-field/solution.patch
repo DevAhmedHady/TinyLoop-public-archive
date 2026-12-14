@@ -1,0 +1,34 @@
+diff --git a/src/describe.ts b/src/describe.ts
+index 6aa67e0..8c66127 100644
+--- a/src/describe.ts
++++ b/src/describe.ts
+@@ -1,5 +1,5 @@
+ import type { User } from './types.ts';
+ 
+ export function describeUser(u: User): string {
+-  return `#${u.id} ${u.name}`;
++  return `#${u.id} ${u.name} <${u.email}>`;
+ }
+diff --git a/src/types.ts b/src/types.ts
+index 4a77c78..6eafe74 100644
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -1,4 +1,5 @@
+ export interface User {
+   id: number;
+   name: string;
++  email: string;
+ }
+diff --git a/src/users.ts b/src/users.ts
+index d8d6e98..f49135f 100644
+--- a/src/users.ts
++++ b/src/users.ts
+@@ -2,6 +2,6 @@ import type { User } from './types.ts';
+ 
+ let nextId = 1;
+ 
+-export function createUser(name: string): User {
+-  return { id: nextId++, name };
++export function createUser(name: string, email: string): User {
++  return { id: nextId++, name, email };
+ }

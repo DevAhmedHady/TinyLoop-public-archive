@@ -1,0 +1,15 @@
+diff --git a/src/App/OrderService.cs b/src/App/OrderService.cs
+index e367e3d..53e2959 100644
+--- a/src/App/OrderService.cs
++++ b/src/App/OrderService.cs
+@@ -4,4 +4,10 @@ public record OrderLine(string Sku, int Quantity, decimal UnitPrice);
+ 
+ public class OrderService
+ {
++    /// <summary>Sum of quantity × unit price; 10 % off when the sum is over 1000.</summary>
++    public decimal Total(IEnumerable<OrderLine> lines)
++    {
++        var sum = lines.Sum(l => l.Quantity * l.UnitPrice);
++        return sum > 1000m ? sum * 0.9m : sum;
++    }
+ }

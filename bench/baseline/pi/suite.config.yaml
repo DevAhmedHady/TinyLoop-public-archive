@@ -1,0 +1,8 @@
+# TinyLoop config keys added by the suite for pi runs (bench/baseline/pi/README.md).
+# The wrapper writes a fresh pi agent dir per run with {base_url} (the run's proxy).
+# Absolute path: the command runs with the fixture worktree as its working directory.
+piCommand:
+  - node
+  - C:/Users/AhmedHady/source/repos/TinyLoop/bench/baseline/pi/run-pi.mjs
+  - "{base_url}"
+  - "{message_file}"

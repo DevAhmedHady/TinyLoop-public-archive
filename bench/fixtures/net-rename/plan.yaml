@@ -1,0 +1,23 @@
+# Fixture net-rename: Rename a class across four files.
+# The suite copies seed/ to <tmp>/repo and this file to <tmp>/plan.yaml.
+plan: net-rename
+repo: ./repo
+defaults:
+  max_turns: 25
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+steps:
+- id: s1
+  title: Rename CustomerRepo
+  instructions: Rename the class CustomerRepo to CustomerRepository. Move it from src/App/CustomerRepo.cs
+    to a new file src/App/CustomerRepository.cs (delete the old file), and update its uses in src/App/Greeter.cs
+    and src/App/Factory.cs. The tests already use the new name.
+  read_first:
+  - src/App/CustomerRepo.cs
+  - src/App/Greeter.cs
+  - src/App/Factory.cs
+  allowed_paths:
+  - src/App/**
+  verify:
+  - dotnet test tests/App.Tests --nologo -v q

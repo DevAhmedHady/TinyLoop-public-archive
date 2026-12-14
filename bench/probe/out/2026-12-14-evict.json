@@ -1,0 +1,128 @@
+[
+  {
+    "status": 200,
+    "ms": 4647,
+    "ttfbMs": 5,
+    "ttftMs": 4601,
+    "usage": {
+      "completion_tokens": 10,
+      "completion_tokens_details": {
+        "reasoning_tokens": 10
+      },
+      "prompt_tokens": 11930,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 11940
+    },
+    "content": ""
+  },
+  {
+    "status": 200,
+    "ms": 9241,
+    "ttfbMs": 6,
+    "ttftMs": 9197,
+    "usage": {
+      "completion_tokens": 10,
+      "completion_tokens_details": {
+        "reasoning_tokens": 10
+      },
+      "prompt_tokens": 23844,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 23854
+    },
+    "content": ""
+  },
+  {
+    "status": 200,
+    "ms": 13981,
+    "ttfbMs": 7,
+    "ttftMs": 13936,
+    "usage": {
+      "completion_tokens": 10,
+      "completion_tokens_details": {
+        "reasoning_tokens": 10
+      },
+      "prompt_tokens": 35758,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 35768
+    },
+    "content": ""
+  },
+  {
+    "status": 200,
+    "ms": 13962,
+    "ttfbMs": 8,
+    "ttftMs": 13909,
+    "usage": {
+      "completion_tokens": 10,
+      "completion_tokens_details": {
+        "reasoning_tokens": 10
+      },
+      "prompt_tokens": 47672,
+      "prompt_tokens_details": {
+        "cached_tokens": 11918
+      },
+      "total_tokens": 47682
+    },
+    "content": ""
+  },
+  {
+    "status": 200,
+    "ms": 18720,
+    "ttfbMs": 9,
+    "ttftMs": 18668,
+    "usage": {
+      "completion_tokens": 10,
+      "completion_tokens_details": {
+        "reasoning_tokens": 10
+      },
+      "prompt_tokens": 59586,
+      "prompt_tokens_details": {
+        "cached_tokens": 11918
+      },
+      "total_tokens": 59596
+    },
+    "content": ""
+  },
+  {
+    "status": 200,
+    "ms": 4861,
+    "ttfbMs": 9,
+    "ttftMs": 4809,
+    "usage": {
+      "completion_tokens": 10,
+      "completion_tokens_details": {
+        "reasoning_tokens": 10
+      },
+      "prompt_tokens": 71500,
+      "prompt_tokens_details": {
+        "cached_tokens": 59580
+      },
+      "total_tokens": 71510
+    },
+    "content": ""
+  },
+  {
+    "status": 200,
+    "ms": 10445,
+    "ttfbMs": 35,
+    "ttftMs": 10397,
+    "usage": {
+      "completion_tokens": 10,
+      "completion_tokens_details": {
+        "reasoning_tokens": 10
+      },
+      "prompt_tokens": 83414,
+      "prompt_tokens_details": {
+        "cached_tokens": 59580
+      },
+      "total_tokens": 83424
+    },
+    "content": ""
+  }
+]

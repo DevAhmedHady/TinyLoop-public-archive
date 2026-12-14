@@ -1,0 +1,23 @@
+# Fixture net-add-property: Add a property to an entity and its DTO, and map it.
+# The suite copies seed/ to <tmp>/repo and this file to <tmp>/plan.yaml.
+plan: net-add-property
+repo: ./repo
+defaults:
+  max_turns: 25
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+steps:
+- id: s1
+  title: Add Phone to Patient
+  instructions: Add `public string? Phone { get; set; }` to src/App/Models/Patient.cs, add `string? Phone`
+    as the last parameter of the PatientDto record in src/App/Dtos/PatientDto.cs, and pass p.Phone in
+    PatientMapper.ToDto (src/App/PatientMapper.cs).
+  read_first:
+  - src/App/Models/Patient.cs
+  - src/App/Dtos/PatientDto.cs
+  - src/App/PatientMapper.cs
+  allowed_paths:
+  - src/App/**
+  verify:
+  - dotnet test tests/App.Tests --nologo -v q

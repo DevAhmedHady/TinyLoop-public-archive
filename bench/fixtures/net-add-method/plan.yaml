@@ -1,0 +1,22 @@
+# Fixture net-add-method: Add a service method with a given signature that tests already call.
+# The suite copies seed/ to <tmp>/repo and this file to <tmp>/plan.yaml.
+plan: net-add-method
+repo: ./repo
+defaults:
+  max_turns: 25
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+steps:
+- id: s1
+  title: Add OrderService.Total
+  instructions: 'In src/App/OrderService.cs add `public decimal Total(IEnumerable<OrderLine> lines)` to
+    OrderService: the sum of Quantity * UnitPrice over all lines, with 10 % off when that sum is greater
+    than 1000.'
+  read_first:
+  - src/App/OrderService.cs
+  - tests/App.Tests/OrderServiceTests.cs
+  allowed_paths:
+  - src/App/OrderService.cs
+  verify:
+  - dotnet test tests/App.Tests --nologo -v q

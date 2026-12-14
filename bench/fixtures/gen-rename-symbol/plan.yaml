@@ -1,0 +1,20 @@
+# Fixture gen-rename-symbol: Rename a function across several files.
+# The suite copies seed/ to <tmp>/repo and this file to <tmp>/plan.yaml.
+plan: gen-rename-symbol
+repo: ./repo
+defaults:
+  max_turns: 25
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+steps:
+- id: s1
+  title: Rename calcTotal to calculateTotal
+  instructions: Rename the function calcTotal to calculateTotal in lib/cart.js and update every use in
+    lib/checkout.js and lib/summary.js. No other changes.
+  read_first:
+  - lib/cart.js
+  allowed_paths:
+  - lib/**
+  verify:
+  - npm test

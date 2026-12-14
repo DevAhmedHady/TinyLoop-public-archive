@@ -1,0 +1,823 @@
+# Long-run fixture, 50 small steps (TaskPlans/M2.md T2.7, M4.md T4.5).
+# The runner copies seed/ to <tmp>/repo and this file to <tmp>/plan-50.yaml.
+plan: long-run-50
+repo: ./repo
+defaults:
+  max_turns: 20
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+  wall_clock_s: 600
+steps:
+- id: s01
+  title: Add clamp
+  instructions: 'Create src/clamp.ts exporting `function clamp(value: number, min: number, max: number): number`
+    that returns value limited to the range [min, max]. Examples: clamp(5, 0, 3) is 3; clamp(-1, 0, 3) is 0. Create
+    test/clamp.test.ts with at least two node:test cases importing from ''../src/clamp.ts''. Add the line `export
+    { clamp } from ''./clamp.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node
+    runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/clamp.ts
+  - test/clamp.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs clamp
+  - npm test
+- id: s02
+  title: Add sum
+  instructions: 'Create src/sum.ts exporting `function sum(values: number[]): number` that returns the sum of the
+    numbers; 0 for an empty array. Examples: sum([1, 2, 3]) is 6; sum([]) is 0. Create test/sum.test.ts with at
+    least two node:test cases importing from ''../src/sum.ts''. Add the line `export { sum } from ''./sum.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/sum.ts
+  - test/sum.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs sum
+  - npm test
+- id: s03
+  title: Add mean
+  instructions: 'Create src/mean.ts exporting `function mean(values: number[]): number` that returns the arithmetic
+    mean; 0 for an empty array. Examples: mean([1, 2, 3, 4]) is 2.5; mean([]) is 0. Create test/mean.test.ts with
+    at least two node:test cases importing from ''../src/mean.ts''. Add the line `export { mean } from ''./mean.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/mean.ts
+  - test/mean.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs mean
+  - npm test
+- id: s04
+  title: Add maxOf
+  instructions: 'Create src/maxOf.ts exporting `function maxOf(values: number[]): number | null` that returns the
+    largest number, or null for an empty array. Examples: maxOf([3, 9, 2]) is 9; maxOf([]) is null. Create test/maxOf.test.ts
+    with at least two node:test cases importing from ''../src/maxOf.ts''. Add the line `export { maxOf } from ''./maxOf.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/maxOf.ts
+  - test/maxOf.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs maxOf
+  - npm test
+- id: s05
+  title: Add minOf
+  instructions: 'Create src/minOf.ts exporting `function minOf(values: number[]): number | null` that returns the
+    smallest number, or null for an empty array. Examples: minOf([3, 9, 2]) is 2; minOf([]) is null. Create test/minOf.test.ts
+    with at least two node:test cases importing from ''../src/minOf.ts''. Add the line `export { minOf } from ''./minOf.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/minOf.ts
+  - test/minOf.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs minOf
+  - npm test
+- id: s06
+  title: Add isEven
+  instructions: 'Create src/isEven.ts exporting `function isEven(n: number): boolean` that returns true when the
+    integer n is even. Examples: isEven(4) is true; isEven(7) is false. Create test/isEven.test.ts with at least
+    two node:test cases importing from ''../src/isEven.ts''. Add the line `export { isEven } from ''./isEven.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/isEven.ts
+  - test/isEven.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs isEven
+  - npm test
+- id: s07
+  title: Add factorial
+  instructions: 'Create src/factorial.ts exporting `function factorial(n: number): number` that returns n! for an
+    integer n >= 0 (factorial(0) is 1). Examples: factorial(0) is 1; factorial(5) is 120. Create test/factorial.test.ts
+    with at least two node:test cases importing from ''../src/factorial.ts''. Add the line `export { factorial }
+    from ''./factorial.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs
+    directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/factorial.ts
+  - test/factorial.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs factorial
+  - npm test
+- id: s08
+  title: Add fib
+  instructions: 'Create src/fib.ts exporting `function fib(n: number): number` that returns the n-th Fibonacci number
+    with fib(0)=0, fib(1)=1. Examples: fib(0) is 0; fib(1) is 1. Create test/fib.test.ts with at least two node:test
+    cases importing from ''../src/fib.ts''. Add the line `export { fib } from ''./fib.ts'';` to src/index.ts (keep
+    the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/fib.ts
+  - test/fib.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs fib
+  - npm test
+- id: s09
+  title: Add gcd
+  instructions: 'Create src/gcd.ts exporting `function gcd(a: number, b: number): number` that returns the greatest
+    common divisor of two non-negative integers. Examples: gcd(12, 18) is 6; gcd(7, 5) is 1. Create test/gcd.test.ts
+    with at least two node:test cases importing from ''../src/gcd.ts''. Add the line `export { gcd } from ''./gcd.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/gcd.ts
+  - test/gcd.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs gcd
+  - npm test
+- id: s10
+  title: Add lcm
+  instructions: 'Create src/lcm.ts exporting `function lcm(a: number, b: number): number` that returns the least
+    common multiple of two positive integers. Examples: lcm(4, 6) is 12; lcm(3, 7) is 21. Create test/lcm.test.ts
+    with at least two node:test cases importing from ''../src/lcm.ts''. Add the line `export { lcm } from ''./lcm.ts'';`
+    to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/lcm.ts
+  - test/lcm.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs lcm
+  - npm test
+- id: s11
+  title: Add isPrime
+  instructions: 'Create src/isPrime.ts exporting `function isPrime(n: number): boolean` that returns true when the
+    integer n is a prime number. Examples: isPrime(2) is true; isPrime(1) is false. Create test/isPrime.test.ts
+    with at least two node:test cases importing from ''../src/isPrime.ts''. Add the line `export { isPrime } from
+    ''./isPrime.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly:
+    no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/isPrime.ts
+  - test/isPrime.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs isPrime
+  - npm test
+- id: s12
+  title: Add roundTo
+  instructions: 'Create src/roundTo.ts exporting `function roundTo(value: number, digits: number): number` that
+    returns value rounded half away from zero to the given number of decimal digits. Examples: roundTo(1.2345, 2)
+    is 1.23; roundTo(2.5, 0) is 3. Create test/roundTo.test.ts with at least two node:test cases importing from
+    ''../src/roundTo.ts''. Add the line `export { roundTo } from ''./roundTo.ts'';` to src/index.ts (keep the existing
+    lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/roundTo.ts
+  - test/roundTo.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs roundTo
+  - npm test
+- id: s13
+  title: Add percent
+  instructions: 'Create src/percent.ts exporting `function percent(part: number, whole: number): number` that returns
+    part as a percentage of whole rounded to one decimal; 0 when whole is 0. Examples: percent(1, 3) is 33.3; percent(0,
+    0) is 0. Create test/percent.test.ts with at least two node:test cases importing from ''../src/percent.ts''.
+    Add the line `export { percent } from ''./percent.ts'';` to src/index.ts (keep the existing lines). Use only
+    plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/percent.ts
+  - test/percent.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs percent
+  - npm test
+- id: s14
+  title: Add range2
+  instructions: 'Create src/range2.ts exporting `function range2(start: number, end: number, step: number): number[]`
+    that returns numbers from start (inclusive) to end (exclusive) by a positive step. Examples: range2(0, 5, 1)
+    is [0, 1, 2, 3, 4]; range2(0, 10, 3) is [0, 3, 6, 9]. Create test/range2.test.ts with at least two node:test
+    cases importing from ''../src/range2.ts''. Add the line `export { range2 } from ''./range2.ts'';` to src/index.ts
+    (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter
+    properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/range2.ts
+  - test/range2.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs range2
+  - npm test
+- id: s15
+  title: Add chunk
+  instructions: 'Create src/chunk.ts exporting `function chunk(items: number[], size: number): number[][]` that
+    returns the array split into consecutive chunks of the given size; the last may be shorter. Examples: chunk([1,
+    2, 3, 4, 5], 2) is [[1, 2], [3, 4], [5]]; chunk([], 3) is []. Create test/chunk.test.ts with at least two node:test
+    cases importing from ''../src/chunk.ts''. Add the line `export { chunk } from ''./chunk.ts'';` to src/index.ts
+    (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter
+    properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/chunk.ts
+  - test/chunk.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs chunk
+  - npm test
+- id: s16
+  title: Add uniq
+  instructions: 'Create src/uniq.ts exporting `function uniq(items: number[]): number[]` that returns the items
+    with duplicates removed, keeping first occurrences in order. Examples: uniq([3, 1, 3, 2, 1]) is [3, 1, 2]; uniq([])
+    is []. Create test/uniq.test.ts with at least two node:test cases importing from ''../src/uniq.ts''. Add the
+    line `export { uniq } from ''./uniq.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript
+    that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/uniq.ts
+  - test/uniq.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs uniq
+  - npm test
+- id: s17
+  title: Add flatten
+  instructions: 'Create src/flatten.ts exporting `function flatten(items: number[][]): number[]` that returns one
+    level of nesting removed. Examples: flatten([[1, 2], [3], []]) is [1, 2, 3]; flatten([]) is []. Create test/flatten.test.ts
+    with at least two node:test cases importing from ''../src/flatten.ts''. Add the line `export { flatten } from
+    ''./flatten.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly:
+    no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/flatten.ts
+  - test/flatten.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs flatten
+  - npm test
+- id: s18
+  title: Add zip2
+  instructions: 'Create src/zip2.ts exporting `function zip2(a: number[], b: number[]): [number, number][]` that
+    returns pairs of elements at the same index, as long as the shorter array. Examples: zip2([1, 2, 3], [4, 5])
+    is [[1, 4], [2, 5]]; zip2([], [1]) is []. Create test/zip2.test.ts with at least two node:test cases importing
+    from ''../src/zip2.ts''. Add the line `export { zip2 } from ''./zip2.ts'';` to src/index.ts (keep the existing
+    lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/zip2.ts
+  - test/zip2.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs zip2
+  - npm test
+- id: s19
+  title: Add countBy
+  instructions: 'Create src/countBy.ts exporting `function countBy(words: string[]): Record<string, number>` that
+    returns an object mapping each word to how often it occurs. Examples: countBy(["a", "b", "a"]) is {"a": 2, "b":
+    1}; countBy([]) is {}. Create test/countBy.test.ts with at least two node:test cases importing from ''../src/countBy.ts''.
+    Add the line `export { countBy } from ''./countBy.ts'';` to src/index.ts (keep the existing lines). Use only
+    plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/countBy.ts
+  - test/countBy.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs countBy
+  - npm test
+- id: s20
+  title: Add partition
+  instructions: 'Create src/partition.ts exporting `function partition(values: number[], pivot: number): [number[],
+    number[]]` that returns two arrays: values below pivot, then values at or above pivot, each in original order.
+    Examples: partition([5, 1, 7, 3], 4) is [[1, 3], [5, 7]]; partition([], 1) is [[], []]. Create test/partition.test.ts
+    with at least two node:test cases importing from ''../src/partition.ts''. Add the line `export { partition }
+    from ''./partition.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs
+    directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/partition.ts
+  - test/partition.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs partition
+  - npm test
+- id: s21
+  title: Add capitalize
+  instructions: 'Create src/capitalize.ts exporting `function capitalize(s: string): string` that returns s with
+    its first character upper-cased and the rest unchanged. Examples: capitalize("hello") is "Hello"; capitalize("")
+    is "". Create test/capitalize.test.ts with at least two node:test cases importing from ''../src/capitalize.ts''.
+    Add the line `export { capitalize } from ''./capitalize.ts'';` to src/index.ts (keep the existing lines). Use
+    only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/capitalize.ts
+  - test/capitalize.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs capitalize
+  - npm test
+- id: s22
+  title: Add reverseString
+  instructions: 'Create src/reverseString.ts exporting `function reverseString(s: string): string` that returns
+    s with its characters in reverse order. Examples: reverseString("abc") is "cba"; reverseString("") is "". Create
+    test/reverseString.test.ts with at least two node:test cases importing from ''../src/reverseString.ts''. Add
+    the line `export { reverseString } from ''./reverseString.ts'';` to src/index.ts (keep the existing lines).
+    Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/reverseString.ts
+  - test/reverseString.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs reverseString
+  - npm test
+- id: s23
+  title: Add isPalindrome
+  instructions: 'Create src/isPalindrome.ts exporting `function isPalindrome(s: string): boolean` that returns true
+    when s reads the same backwards, ignoring case and non-alphanumeric characters. Examples: isPalindrome("A man,
+    a plan, a canal: Panama") is true; isPalindrome("hello") is false. Create test/isPalindrome.test.ts with at
+    least two node:test cases importing from ''../src/isPalindrome.ts''. Add the line `export { isPalindrome } from
+    ''./isPalindrome.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs
+    directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/isPalindrome.ts
+  - test/isPalindrome.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs isPalindrome
+  - npm test
+- id: s24
+  title: Add countVowels
+  instructions: 'Create src/countVowels.ts exporting `function countVowels(s: string): number` that returns the
+    number of the vowels a, e, i, o, u in s, ignoring case. Examples: countVowels("Hello World") is 3; countVowels("")
+    is 0. Create test/countVowels.test.ts with at least two node:test cases importing from ''../src/countVowels.ts''.
+    Add the line `export { countVowels } from ''./countVowels.ts'';` to src/index.ts (keep the existing lines).
+    Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/countVowels.ts
+  - test/countVowels.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs countVowels
+  - npm test
+- id: s25
+  title: Add truncate
+  instructions: 'Create src/truncate.ts exporting `function truncate(s: string, max: number): string` that returns
+    s unchanged if its length is at most max, else the first max-1 characters followed by "…". Examples: truncate("hello
+    world", 5) is "hell…"; truncate("hi", 5) is "hi". Create test/truncate.test.ts with at least two node:test cases
+    importing from ''../src/truncate.ts''. Add the line `export { truncate } from ''./truncate.ts'';` to src/index.ts
+    (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter
+    properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/truncate.ts
+  - test/truncate.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs truncate
+  - npm test
+- id: s26
+  title: Add padLeft
+  instructions: 'Create src/padLeft.ts exporting `function padLeft(s: string, width: number, fill: string): string`
+    that returns s padded on the left with the single character fill up to width. Examples: padLeft("7", 3, "0")
+    is "007"; padLeft("abc", 2, "x") is "abc". Create test/padLeft.test.ts with at least two node:test cases importing
+    from ''../src/padLeft.ts''. Add the line `export { padLeft } from ''./padLeft.ts'';` to src/index.ts (keep the
+    existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/padLeft.ts
+  - test/padLeft.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs padLeft
+  - npm test
+- id: s27
+  title: Add camelCase
+  instructions: 'Create src/camelCase.ts exporting `function camelCase(s: string): string` that returns words separated
+    by spaces, dashes or underscores joined in camelCase. Examples: camelCase("hello world") is "helloWorld"; camelCase("foo-bar_baz")
+    is "fooBarBaz". Create test/camelCase.test.ts with at least two node:test cases importing from ''../src/camelCase.ts''.
+    Add the line `export { camelCase } from ''./camelCase.ts'';` to src/index.ts (keep the existing lines). Use
+    only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/camelCase.ts
+  - test/camelCase.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs camelCase
+  - npm test
+- id: s28
+  title: Add snakeCase
+  instructions: 'Create src/snakeCase.ts exporting `function snakeCase(s: string): string` that returns a camelCase
+    or spaced string converted to lower snake_case. Examples: snakeCase("helloWorld") is "hello_world"; snakeCase("Hello
+    World") is "hello_world". Create test/snakeCase.test.ts with at least two node:test cases importing from ''../src/snakeCase.ts''.
+    Add the line `export { snakeCase } from ''./snakeCase.ts'';` to src/index.ts (keep the existing lines). Use
+    only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/snakeCase.ts
+  - test/snakeCase.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs snakeCase
+  - npm test
+- id: s29
+  title: Add kebabCase
+  instructions: 'Create src/kebabCase.ts exporting `function kebabCase(s: string): string` that returns a camelCase
+    or spaced string converted to lower kebab-case. Examples: kebabCase("helloWorld") is "hello-world"; kebabCase("Hello
+    World") is "hello-world". Create test/kebabCase.test.ts with at least two node:test cases importing from ''../src/kebabCase.ts''.
+    Add the line `export { kebabCase } from ''./kebabCase.ts'';` to src/index.ts (keep the existing lines). Use
+    only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/kebabCase.ts
+  - test/kebabCase.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs kebabCase
+  - npm test
+- id: s30
+  title: Add wordCount
+  instructions: 'Create src/wordCount.ts exporting `function wordCount(s: string): number` that returns the number
+    of whitespace-separated words. Examples: wordCount("  one two  three ") is 3; wordCount("") is 0. Create test/wordCount.test.ts
+    with at least two node:test cases importing from ''../src/wordCount.ts''. Add the line `export { wordCount }
+    from ''./wordCount.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs
+    directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/wordCount.ts
+  - test/wordCount.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs wordCount
+  - npm test
+- id: s31
+  title: Add initials
+  instructions: 'Create src/initials.ts exporting `function initials(name: string): string` that returns the upper-case
+    first letters of each word. Examples: initials("ahmed hady") is "AH"; initials("Mona") is "M". Create test/initials.test.ts
+    with at least two node:test cases importing from ''../src/initials.ts''. Add the line `export { initials } from
+    ''./initials.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly:
+    no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/initials.ts
+  - test/initials.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs initials
+  - npm test
+- id: s32
+  title: Add repeatString
+  instructions: 'Create src/repeatString.ts exporting `function repeatString(s: string, n: number): string` that
+    returns s repeated n times (n >= 0). Examples: repeatString("ab", 3) is "ababab"; repeatString("x", 0) is "".
+    Create test/repeatString.test.ts with at least two node:test cases importing from ''../src/repeatString.ts''.
+    Add the line `export { repeatString } from ''./repeatString.ts'';` to src/index.ts (keep the existing lines).
+    Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/repeatString.ts
+  - test/repeatString.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs repeatString
+  - npm test
+- id: s33
+  title: Add stripTags
+  instructions: 'Create src/stripTags.ts exporting `function stripTags(html: string): string` that returns the text
+    with every <...> tag removed. Examples: stripTags("<p>Hi <b>there</b></p>") is "Hi there"; stripTags("no tags")
+    is "no tags". Create test/stripTags.test.ts with at least two node:test cases importing from ''../src/stripTags.ts''.
+    Add the line `export { stripTags } from ''./stripTags.ts'';` to src/index.ts (keep the existing lines). Use
+    only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/stripTags.ts
+  - test/stripTags.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs stripTags
+  - npm test
+- id: s34
+  title: Add escapeHtml
+  instructions: 'Create src/escapeHtml.ts exporting `function escapeHtml(s: string): string` that returns s with
+    & < > " '' replaced by &amp; &lt; &gt; &quot; &#39;. Examples: escapeHtml("<a href=\"x\">Tom & Jerry''s</a>")
+    is "&lt;a href=&quot;x&quot;&gt;Tom &amp; Jerry&#39;s&lt;/a&gt;"; escapeHtml("plain") is "plain". Create test/escapeHtml.test.ts
+    with at least two node:test cases importing from ''../src/escapeHtml.ts''. Add the line `export { escapeHtml
+    } from ''./escapeHtml.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node
+    runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/escapeHtml.ts
+  - test/escapeHtml.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs escapeHtml
+  - npm test
+- id: s35
+  title: Add parseQuery
+  instructions: 'Create src/parseQuery.ts exporting `function parseQuery(q: string): Record<string, string>` that
+    returns a query string like "a=1&b=two" (optional leading ?) parsed to an object; values are URL-decoded. Examples:
+    parseQuery("?a=1&b=two") is {"a": "1", "b": "two"}; parseQuery("") is {}. Create test/parseQuery.test.ts with
+    at least two node:test cases importing from ''../src/parseQuery.ts''. Add the line `export { parseQuery } from
+    ''./parseQuery.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly:
+    no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/parseQuery.ts
+  - test/parseQuery.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs parseQuery
+  - npm test
+- id: s36
+  title: Add toQuery
+  instructions: 'Create src/toQuery.ts exporting `function toQuery(params: Record<string, string | number>): string`
+    that returns an object turned into "k=v&k2=v2" with keys sorted and values URL-encoded. Examples: toQuery({"b":
+    2, "a": "x y"}) is "a=x%20y&b=2"; toQuery({}) is "". Create test/toQuery.test.ts with at least two node:test
+    cases importing from ''../src/toQuery.ts''. Add the line `export { toQuery } from ''./toQuery.ts'';` to src/index.ts
+    (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter
+    properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/toQuery.ts
+  - test/toQuery.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs toQuery
+  - npm test
+- id: s37
+  title: Add daysBetween
+  instructions: 'Create src/daysBetween.ts exporting `function daysBetween(a: string, b: string): number` that returns
+    whole days from ISO date a to ISO date b (YYYY-MM-DD, UTC); negative when b is earlier. Examples: daysBetween("2026-01-01",
+    "2026-01-31") is 30; daysBetween("2026-03-01", "2026-02-01") is -28. Create test/daysBetween.test.ts with at
+    least two node:test cases importing from ''../src/daysBetween.ts''. Add the line `export { daysBetween } from
+    ''./daysBetween.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly:
+    no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/daysBetween.ts
+  - test/daysBetween.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs daysBetween
+  - npm test
+- id: s38
+  title: Add isLeapYear
+  instructions: 'Create src/isLeapYear.ts exporting `function isLeapYear(year: number): boolean` that returns true
+    for Gregorian leap years. Examples: isLeapYear(2024) is true; isLeapYear(1900) is false. Create test/isLeapYear.test.ts
+    with at least two node:test cases importing from ''../src/isLeapYear.ts''. Add the line `export { isLeapYear
+    } from ''./isLeapYear.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript that Node
+    runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/isLeapYear.ts
+  - test/isLeapYear.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs isLeapYear
+  - npm test
+- id: s39
+  title: Add addDays
+  instructions: 'Create src/addDays.ts exporting `function addDays(date: string, days: number): string` that returns
+    the ISO date (YYYY-MM-DD, UTC) days after date; days may be negative. Examples: addDays("2026-02-27", 3) is
+    "2026-03-02"; addDays("2026-01-01", -1) is "2025-12-31". Create test/addDays.test.ts with at least two node:test
+    cases importing from ''../src/addDays.ts''. Add the line `export { addDays } from ''./addDays.ts'';` to src/index.ts
+    (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter
+    properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/addDays.ts
+  - test/addDays.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs addDays
+  - npm test
+- id: s40
+  title: Add weekday
+  instructions: 'Create src/weekday.ts exporting `function weekday(date: string): string` that returns the English
+    weekday name of an ISO date (UTC). Examples: weekday("2026-12-14") is "Monday"; weekday("2000-01-01") is "Saturday".
+    Create test/weekday.test.ts with at least two node:test cases importing from ''../src/weekday.ts''. Add the
+    line `export { weekday } from ''./weekday.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript
+    that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/weekday.ts
+  - test/weekday.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs weekday
+  - npm test
+- id: s41
+  title: Add formatBytes
+  instructions: 'Create src/formatBytes.ts exporting `function formatBytes(n: number): string` that returns a byte
+    count as B, KB, MB or GB with one decimal for KB and above (1024 based), e.g. 1536 -> "1.5 KB". Examples: formatBytes(512)
+    is "512 B"; formatBytes(1536) is "1.5 KB". Create test/formatBytes.test.ts with at least two node:test cases
+    importing from ''../src/formatBytes.ts''. Add the line `export { formatBytes } from ''./formatBytes.ts'';` to
+    src/index.ts (keep the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces
+    or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/formatBytes.ts
+  - test/formatBytes.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs formatBytes
+  - npm test
+- id: s42
+  title: Add parseDuration
+  instructions: 'Create src/parseDuration.ts exporting `function parseDuration(s: string): number` that returns
+    seconds in a duration like "1h30m", "45s" or "2m5s". Examples: parseDuration("1h30m") is 5400; parseDuration("45s")
+    is 45. Create test/parseDuration.test.ts with at least two node:test cases importing from ''../src/parseDuration.ts''.
+    Add the line `export { parseDuration } from ''./parseDuration.ts'';` to src/index.ts (keep the existing lines).
+    Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/parseDuration.ts
+  - test/parseDuration.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs parseDuration
+  - npm test
+- id: s43
+  title: Add formatDuration
+  instructions: 'Create src/formatDuration.ts exporting `function formatDuration(seconds: number): string` that
+    returns seconds as H:MM:SS. Examples: formatDuration(3661) is "1:01:01"; formatDuration(59) is "0:00:59". Create
+    test/formatDuration.test.ts with at least two node:test cases importing from ''../src/formatDuration.ts''. Add
+    the line `export { formatDuration } from ''./formatDuration.ts'';` to src/index.ts (keep the existing lines).
+    Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/formatDuration.ts
+  - test/formatDuration.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs formatDuration
+  - npm test
+- id: s44
+  title: Add median
+  instructions: 'Create src/median.ts exporting `function median(values: number[]): number | null` that returns
+    the median; the mean of the two middle values for an even count; null when empty. Examples: median([3, 1, 2])
+    is 2; median([4, 1, 3, 2]) is 2.5. Create test/median.test.ts with at least two node:test cases importing from
+    ''../src/median.ts''. Add the line `export { median } from ''./median.ts'';` to src/index.ts (keep the existing
+    lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/median.ts
+  - test/median.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs median
+  - npm test
+- id: s45
+  title: Add mode
+  instructions: 'Create src/mode.ts exporting `function mode(values: number[]): number | null` that returns the
+    most frequent value; the smallest among ties; null when empty. Examples: mode([1, 2, 2, 3]) is 2; mode([3, 1,
+    1, 3]) is 1. Create test/mode.test.ts with at least two node:test cases importing from ''../src/mode.ts''. Add
+    the line `export { mode } from ''./mode.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript
+    that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/mode.ts
+  - test/mode.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs mode
+  - npm test
+- id: s46
+  title: Add variance
+  instructions: 'Create src/variance.ts exporting `function variance(values: number[]): number` that returns the
+    population variance; 0 when empty. Examples: variance([2, 4, 4, 4, 5, 5, 7, 9]) is 4.0; variance([]) is 0. Create
+    test/variance.test.ts with at least two node:test cases importing from ''../src/variance.ts''. Add the line
+    `export { variance } from ''./variance.ts'';` to src/index.ts (keep the existing lines). Use only plain TypeScript
+    that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/variance.ts
+  - test/variance.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs variance
+  - npm test
+- id: s47
+  title: Add dotProduct
+  instructions: 'Create src/dotProduct.ts exporting `function dotProduct(a: number[], b: number[]): number` that
+    returns the dot product of two equal-length vectors. Examples: dotProduct([1, 2, 3], [4, 5, 6]) is 32; dotProduct([],
+    []) is 0. Create test/dotProduct.test.ts with at least two node:test cases importing from ''../src/dotProduct.ts''.
+    Add the line `export { dotProduct } from ''./dotProduct.ts'';` to src/index.ts (keep the existing lines). Use
+    only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/dotProduct.ts
+  - test/dotProduct.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs dotProduct
+  - npm test
+- id: s48
+  title: Add transpose
+  instructions: 'Create src/transpose.ts exporting `function transpose(m: number[][]): number[][]` that returns
+    the transposed matrix (rows become columns); [] for []. Examples: transpose([[1, 2, 3], [4, 5, 6]]) is [[1,
+    4], [2, 5], [3, 6]]; transpose([]) is []. Create test/transpose.test.ts with at least two node:test cases importing
+    from ''../src/transpose.ts''. Add the line `export { transpose } from ''./transpose.ts'';` to src/index.ts (keep
+    the existing lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/transpose.ts
+  - test/transpose.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs transpose
+  - npm test
+- id: s49
+  title: Add deepEqualSimple
+  instructions: 'Create src/deepEqualSimple.ts exporting `function deepEqualSimple(a: unknown, b: unknown): boolean`
+    that returns true when two JSON-like values (numbers, strings, booleans, null, arrays, plain objects) are structurally
+    equal. Examples: deepEqualSimple({"a": [1, 2]}, {"a": [1, 2]}) is true; deepEqualSimple([1, 2], [2, 1]) is false.
+    Create test/deepEqualSimple.test.ts with at least two node:test cases importing from ''../src/deepEqualSimple.ts''.
+    Add the line `export { deepEqualSimple } from ''./deepEqualSimple.ts'';` to src/index.ts (keep the existing
+    lines). Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/deepEqualSimple.ts
+  - test/deepEqualSimple.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs deepEqualSimple
+  - npm test
+- id: s50
+  title: Add groupByLength
+  instructions: 'Create src/groupByLength.ts exporting `function groupByLength(words: string[]): Record<number,
+    string[]>` that returns words grouped by length, each group in original order. Examples: groupByLength(["a",
+    "bb", "c", "dd", "eee"]) is {"1": ["a", "c"], "2": ["bb", "dd"], "3": ["eee"]}; groupByLength([]) is {}. Create
+    test/groupByLength.test.ts with at least two node:test cases importing from ''../src/groupByLength.ts''. Add
+    the line `export { groupByLength } from ''./groupByLength.ts'';` to src/index.ts (keep the existing lines).
+    Use only plain TypeScript that Node runs directly: no enums, namespaces or parameter properties.'
+  read_first:
+  - src/index.ts
+  allowed_paths:
+  - src/groupByLength.ts
+  - test/groupByLength.test.ts
+  - src/index.ts
+  verify:
+  - node check.mjs groupByLength
+  - npm test

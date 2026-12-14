@@ -1,0 +1,16 @@
+diff --git a/config/app.json b/config/app.json
+index 660230d..a9e99e1 100644
+--- a/config/app.json
++++ b/config/app.json
+@@ -1,8 +1,9 @@
+ {
+   "name": "billing",
+-  "logLevel": "warn",
++  "logLevel": "debug",
+   "http": {
+     "port": 8080,
+-    "timeoutMs": 5000
++    "timeoutMs": 10000,
++    "retries": 3
+   }
+ }

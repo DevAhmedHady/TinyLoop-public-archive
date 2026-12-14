@@ -1,0 +1,27 @@
+# Fixture ts-add-field: Add a field to an interface and both places that build or print it.
+# The suite copies seed/ to <tmp>/repo and this file to <tmp>/plan.yaml.
+plan: ts-add-field
+repo: ./repo
+defaults:
+  max_turns: 25
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+steps:
+- id: s1
+  title: Add email to User
+  instructions: 'Add `email: string` to the User interface in src/types.ts. Change createUser in src/users.ts
+
+    to `createUser(name: string, email: string)` and store the email. Change describeUser in
+
+    src/describe.ts to return `#<id> <name> <<email>>`, e.g. ''#7 Ali <ali@example.com>''.'
+  read_first:
+  - src/types.ts
+  - src/users.ts
+  - src/describe.ts
+  allowed_paths:
+  - src/types.ts
+  - src/users.ts
+  - src/describe.ts
+  verify:
+  - npm test

@@ -1,0 +1,1424 @@
+{
+ "clamp": {
+  "signature": "clamp(value: number, min: number, max: number): number",
+  "description": "value limited to the range [min, max]",
+  "cases": [
+   {
+    "args": [
+     5,
+     0,
+     3
+    ],
+    "expected": 3
+   },
+   {
+    "args": [
+     -1,
+     0,
+     3
+    ],
+    "expected": 0
+   },
+   {
+    "args": [
+     2,
+     0,
+     3
+    ],
+    "expected": 2
+   }
+  ]
+ },
+ "sum": {
+  "signature": "sum(values: number[]): number",
+  "description": "the sum of the numbers; 0 for an empty array",
+  "cases": [
+   {
+    "args": [
+     [
+      1,
+      2,
+      3
+     ]
+    ],
+    "expected": 6
+   },
+   {
+    "args": [
+     []
+    ],
+    "expected": 0
+   },
+   {
+    "args": [
+     [
+      -1,
+      1.5
+     ]
+    ],
+    "expected": 0.5
+   }
+  ]
+ },
+ "mean": {
+  "signature": "mean(values: number[]): number",
+  "description": "the arithmetic mean; 0 for an empty array",
+  "cases": [
+   {
+    "args": [
+     [
+      1,
+      2,
+      3,
+      4
+     ]
+    ],
+    "expected": 2.5
+   },
+   {
+    "args": [
+     []
+    ],
+    "expected": 0
+   },
+   {
+    "args": [
+     [
+      5
+     ]
+    ],
+    "expected": 5.0
+   }
+  ]
+ },
+ "maxOf": {
+  "signature": "maxOf(values: number[]): number | null",
+  "description": "the largest number, or null for an empty array",
+  "cases": [
+   {
+    "args": [
+     [
+      3,
+      9,
+      2
+     ]
+    ],
+    "expected": 9
+   },
+   {
+    "args": [
+     []
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     [
+      -5,
+      -2
+     ]
+    ],
+    "expected": -2
+   }
+  ]
+ },
+ "minOf": {
+  "signature": "minOf(values: number[]): number | null",
+  "description": "the smallest number, or null for an empty array",
+  "cases": [
+   {
+    "args": [
+     [
+      3,
+      9,
+      2
+     ]
+    ],
+    "expected": 2
+   },
+   {
+    "args": [
+     []
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     [
+      -5,
+      -2
+     ]
+    ],
+    "expected": -5
+   }
+  ]
+ },
+ "isEven": {
+  "signature": "isEven(n: number): boolean",
+  "description": "true when the integer n is even",
+  "cases": [
+   {
+    "args": [
+     4
+    ],
+    "expected": true
+   },
+   {
+    "args": [
+     7
+    ],
+    "expected": false
+   },
+   {
+    "args": [
+     0
+    ],
+    "expected": true
+   },
+   {
+    "args": [
+     -2
+    ],
+    "expected": true
+   }
+  ]
+ },
+ "factorial": {
+  "signature": "factorial(n: number): number",
+  "description": "n! for an integer n >= 0 (factorial(0) is 1)",
+  "cases": [
+   {
+    "args": [
+     0
+    ],
+    "expected": 1
+   },
+   {
+    "args": [
+     5
+    ],
+    "expected": 120
+   },
+   {
+    "args": [
+     10
+    ],
+    "expected": 3628800
+   }
+  ]
+ },
+ "fib": {
+  "signature": "fib(n: number): number",
+  "description": "the n-th Fibonacci number with fib(0)=0, fib(1)=1",
+  "cases": [
+   {
+    "args": [
+     0
+    ],
+    "expected": 0
+   },
+   {
+    "args": [
+     1
+    ],
+    "expected": 1
+   },
+   {
+    "args": [
+     10
+    ],
+    "expected": 55
+   },
+   {
+    "args": [
+     20
+    ],
+    "expected": 6765
+   }
+  ]
+ },
+ "gcd": {
+  "signature": "gcd(a: number, b: number): number",
+  "description": "the greatest common divisor of two non-negative integers",
+  "cases": [
+   {
+    "args": [
+     12,
+     18
+    ],
+    "expected": 6
+   },
+   {
+    "args": [
+     7,
+     5
+    ],
+    "expected": 1
+   },
+   {
+    "args": [
+     0,
+     9
+    ],
+    "expected": 9
+   }
+  ]
+ },
+ "lcm": {
+  "signature": "lcm(a: number, b: number): number",
+  "description": "the least common multiple of two positive integers",
+  "cases": [
+   {
+    "args": [
+     4,
+     6
+    ],
+    "expected": 12
+   },
+   {
+    "args": [
+     3,
+     7
+    ],
+    "expected": 21
+   },
+   {
+    "args": [
+     5,
+     5
+    ],
+    "expected": 5
+   }
+  ]
+ },
+ "isPrime": {
+  "signature": "isPrime(n: number): boolean",
+  "description": "true when the integer n is a prime number",
+  "cases": [
+   {
+    "args": [
+     2
+    ],
+    "expected": true
+   },
+   {
+    "args": [
+     1
+    ],
+    "expected": false
+   },
+   {
+    "args": [
+     17
+    ],
+    "expected": true
+   },
+   {
+    "args": [
+     21
+    ],
+    "expected": false
+   },
+   {
+    "args": [
+     97
+    ],
+    "expected": true
+   }
+  ]
+ },
+ "roundTo": {
+  "signature": "roundTo(value: number, digits: number): number",
+  "description": "value rounded half away from zero to the given number of decimal digits",
+  "cases": [
+   {
+    "args": [
+     1.2345,
+     2
+    ],
+    "expected": 1.23
+   },
+   {
+    "args": [
+     2.5,
+     0
+    ],
+    "expected": 3
+   },
+   {
+    "args": [
+     -2.5,
+     0
+    ],
+    "expected": -3
+   },
+   {
+    "args": [
+     3.14159,
+     3
+    ],
+    "expected": 3.142
+   }
+  ]
+ },
+ "percent": {
+  "signature": "percent(part: number, whole: number): number",
+  "description": "part as a percentage of whole rounded to one decimal; 0 when whole is 0",
+  "cases": [
+   {
+    "args": [
+     1,
+     3
+    ],
+    "expected": 33.3
+   },
+   {
+    "args": [
+     0,
+     0
+    ],
+    "expected": 0
+   },
+   {
+    "args": [
+     5,
+     4
+    ],
+    "expected": 125.0
+   }
+  ]
+ },
+ "range2": {
+  "signature": "range2(start: number, end: number, step: number): number[]",
+  "description": "numbers from start (inclusive) to end (exclusive) by a positive step",
+  "cases": [
+   {
+    "args": [
+     0,
+     5,
+     1
+    ],
+    "expected": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   {
+    "args": [
+     0,
+     10,
+     3
+    ],
+    "expected": [
+     0,
+     3,
+     6,
+     9
+    ]
+   },
+   {
+    "args": [
+     5,
+     5,
+     1
+    ],
+    "expected": []
+   }
+  ]
+ },
+ "chunk": {
+  "signature": "chunk(items: number[], size: number): number[][]",
+  "description": "the array split into consecutive chunks of the given size; the last may be shorter",
+  "cases": [
+   {
+    "args": [
+     [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     2
+    ],
+    "expected": [
+     [
+      1,
+      2
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      5
+     ]
+    ]
+   },
+   {
+    "args": [
+     [],
+     3
+    ],
+    "expected": []
+   },
+   {
+    "args": [
+     [
+      1,
+      2
+     ],
+     5
+    ],
+    "expected": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  ]
+ },
+ "uniq": {
+  "signature": "uniq(items: number[]): number[]",
+  "description": "the items with duplicates removed, keeping first occurrences in order",
+  "cases": [
+   {
+    "args": [
+     [
+      3,
+      1,
+      3,
+      2,
+      1
+     ]
+    ],
+    "expected": [
+     3,
+     1,
+     2
+    ]
+   },
+   {
+    "args": [
+     []
+    ],
+    "expected": []
+   }
+  ]
+ },
+ "flatten": {
+  "signature": "flatten(items: number[][]): number[]",
+  "description": "one level of nesting removed",
+  "cases": [
+   {
+    "args": [
+     [
+      [
+       1,
+       2
+      ],
+      [
+       3
+      ],
+      []
+     ]
+    ],
+    "expected": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "args": [
+     []
+    ],
+    "expected": []
+   }
+  ]
+ },
+ "zip2": {
+  "signature": "zip2(a: number[], b: number[]): [number, number][]",
+  "description": "pairs of elements at the same index, as long as the shorter array",
+  "cases": [
+   {
+    "args": [
+     [
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5
+     ]
+    ],
+    "expected": [
+     [
+      1,
+      4
+     ],
+     [
+      2,
+      5
+     ]
+    ]
+   },
+   {
+    "args": [
+     [],
+     [
+      1
+     ]
+    ],
+    "expected": []
+   }
+  ]
+ },
+ "countBy": {
+  "signature": "countBy(words: string[]): Record<string, number>",
+  "description": "an object mapping each word to how often it occurs",
+  "cases": [
+   {
+    "args": [
+     [
+      "a",
+      "b",
+      "a"
+     ]
+    ],
+    "expected": {
+     "a": 2,
+     "b": 1
+    }
+   },
+   {
+    "args": [
+     []
+    ],
+    "expected": {}
+   }
+  ]
+ },
+ "partition": {
+  "signature": "partition(values: number[], pivot: number): [number[], number[]]",
+  "description": "two arrays: values below pivot, then values at or above pivot, each in original order",
+  "cases": [
+   {
+    "args": [
+     [
+      5,
+      1,
+      7,
+      3
+     ],
+     4
+    ],
+    "expected": [
+     [
+      1,
+      3
+     ],
+     [
+      5,
+      7
+     ]
+    ]
+   },
+   {
+    "args": [
+     [],
+     1
+    ],
+    "expected": [
+     [],
+     []
+    ]
+   }
+  ]
+ },
+ "capitalize": {
+  "signature": "capitalize(s: string): string",
+  "description": "s with its first character upper-cased and the rest unchanged",
+  "cases": [
+   {
+    "args": [
+     "hello"
+    ],
+    "expected": "Hello"
+   },
+   {
+    "args": [
+     ""
+    ],
+    "expected": ""
+   },
+   {
+    "args": [
+     "éclair"
+    ],
+    "expected": "Éclair"
+   }
+  ]
+ },
+ "reverseString": {
+  "signature": "reverseString(s: string): string",
+  "description": "s with its characters in reverse order",
+  "cases": [
+   {
+    "args": [
+     "abc"
+    ],
+    "expected": "cba"
+   },
+   {
+    "args": [
+     ""
+    ],
+    "expected": ""
+   },
+   {
+    "args": [
+     "racecar"
+    ],
+    "expected": "racecar"
+   }
+  ]
+ },
+ "isPalindrome": {
+  "signature": "isPalindrome(s: string): boolean",
+  "description": "true when s reads the same backwards, ignoring case and non-alphanumeric characters",
+  "cases": [
+   {
+    "args": [
+     "A man, a plan, a canal: Panama"
+    ],
+    "expected": true
+   },
+   {
+    "args": [
+     "hello"
+    ],
+    "expected": false
+   },
+   {
+    "args": [
+     ""
+    ],
+    "expected": true
+   }
+  ]
+ },
+ "countVowels": {
+  "signature": "countVowels(s: string): number",
+  "description": "the number of the vowels a, e, i, o, u in s, ignoring case",
+  "cases": [
+   {
+    "args": [
+     "Hello World"
+    ],
+    "expected": 3
+   },
+   {
+    "args": [
+     ""
+    ],
+    "expected": 0
+   },
+   {
+    "args": [
+     "AEIOUxyz"
+    ],
+    "expected": 5
+   }
+  ]
+ },
+ "truncate": {
+  "signature": "truncate(s: string, max: number): string",
+  "description": "s unchanged if its length is at most max, else the first max-1 characters followed by \"…\"",
+  "cases": [
+   {
+    "args": [
+     "hello world",
+     5
+    ],
+    "expected": "hell…"
+   },
+   {
+    "args": [
+     "hi",
+     5
+    ],
+    "expected": "hi"
+   },
+   {
+    "args": [
+     "abcdef",
+     6
+    ],
+    "expected": "abcdef"
+   }
+  ]
+ },
+ "padLeft": {
+  "signature": "padLeft(s: string, width: number, fill: string): string",
+  "description": "s padded on the left with the single character fill up to width",
+  "cases": [
+   {
+    "args": [
+     "7",
+     3,
+     "0"
+    ],
+    "expected": "007"
+   },
+   {
+    "args": [
+     "abc",
+     2,
+     "x"
+    ],
+    "expected": "abc"
+   }
+  ]
+ },
+ "camelCase": {
+  "signature": "camelCase(s: string): string",
+  "description": "words separated by spaces, dashes or underscores joined in camelCase",
+  "cases": [
+   {
+    "args": [
+     "hello world"
+    ],
+    "expected": "helloWorld"
+   },
+   {
+    "args": [
+     "foo-bar_baz"
+    ],
+    "expected": "fooBarBaz"
+   },
+   {
+    "args": [
+     "Already"
+    ],
+    "expected": "already"
+   }
+  ]
+ },
+ "snakeCase": {
+  "signature": "snakeCase(s: string): string",
+  "description": "a camelCase or spaced string converted to lower snake_case",
+  "cases": [
+   {
+    "args": [
+     "helloWorld"
+    ],
+    "expected": "hello_world"
+   },
+   {
+    "args": [
+     "Hello World"
+    ],
+    "expected": "hello_world"
+   },
+   {
+    "args": [
+     "already_snake"
+    ],
+    "expected": "already_snake"
+   }
+  ]
+ },
+ "kebabCase": {
+  "signature": "kebabCase(s: string): string",
+  "description": "a camelCase or spaced string converted to lower kebab-case",
+  "cases": [
+   {
+    "args": [
+     "helloWorld"
+    ],
+    "expected": "hello-world"
+   },
+   {
+    "args": [
+     "Hello World"
+    ],
+    "expected": "hello-world"
+   },
+   {
+    "args": [
+     "a_b"
+    ],
+    "expected": "a-b"
+   }
+  ]
+ },
+ "wordCount": {
+  "signature": "wordCount(s: string): number",
+  "description": "the number of whitespace-separated words",
+  "cases": [
+   {
+    "args": [
+     "  one two  three "
+    ],
+    "expected": 3
+   },
+   {
+    "args": [
+     ""
+    ],
+    "expected": 0
+   },
+   {
+    "args": [
+     "single"
+    ],
+    "expected": 1
+   }
+  ]
+ },
+ "initials": {
+  "signature": "initials(name: string): string",
+  "description": "the upper-case first letters of each word",
+  "cases": [
+   {
+    "args": [
+     "ahmed hady"
+    ],
+    "expected": "AH"
+   },
+   {
+    "args": [
+     "Mona"
+    ],
+    "expected": "M"
+   },
+   {
+    "args": [
+     ""
+    ],
+    "expected": ""
+   }
+  ]
+ },
+ "repeatString": {
+  "signature": "repeatString(s: string, n: number): string",
+  "description": "s repeated n times (n >= 0)",
+  "cases": [
+   {
+    "args": [
+     "ab",
+     3
+    ],
+    "expected": "ababab"
+   },
+   {
+    "args": [
+     "x",
+     0
+    ],
+    "expected": ""
+   }
+  ]
+ },
+ "stripTags": {
+  "signature": "stripTags(html: string): string",
+  "description": "the text with every <...> tag removed",
+  "cases": [
+   {
+    "args": [
+     "<p>Hi <b>there</b></p>"
+    ],
+    "expected": "Hi there"
+   },
+   {
+    "args": [
+     "no tags"
+    ],
+    "expected": "no tags"
+   }
+  ]
+ },
+ "escapeHtml": {
+  "signature": "escapeHtml(s: string): string",
+  "description": "s with & < > \" ' replaced by &amp; &lt; &gt; &quot; &#39;",
+  "cases": [
+   {
+    "args": [
+     "<a href=\"x\">Tom & Jerry's</a>"
+    ],
+    "expected": "&lt;a href=&quot;x&quot;&gt;Tom &amp; Jerry&#39;s&lt;/a&gt;"
+   },
+   {
+    "args": [
+     "plain"
+    ],
+    "expected": "plain"
+   }
+  ]
+ },
+ "parseQuery": {
+  "signature": "parseQuery(q: string): Record<string, string>",
+  "description": "a query string like \"a=1&b=two\" (optional leading ?) parsed to an object; values are URL-decoded",
+  "cases": [
+   {
+    "args": [
+     "?a=1&b=two"
+    ],
+    "expected": {
+     "a": "1",
+     "b": "two"
+    }
+   },
+   {
+    "args": [
+     ""
+    ],
+    "expected": {}
+   },
+   {
+    "args": [
+     "x=hello%20world"
+    ],
+    "expected": {
+     "x": "hello world"
+    }
+   }
+  ]
+ },
+ "toQuery": {
+  "signature": "toQuery(params: Record<string, string | number>): string",
+  "description": "an object turned into \"k=v&k2=v2\" with keys sorted and values URL-encoded",
+  "cases": [
+   {
+    "args": [
+     {
+      "b": 2,
+      "a": "x y"
+     }
+    ],
+    "expected": "a=x%20y&b=2"
+   },
+   {
+    "args": [
+     {}
+    ],
+    "expected": ""
+   }
+  ]
+ },
+ "daysBetween": {
+  "signature": "daysBetween(a: string, b: string): number",
+  "description": "whole days from ISO date a to ISO date b (YYYY-MM-DD, UTC); negative when b is earlier",
+  "cases": [
+   {
+    "args": [
+     "2026-01-01",
+     "2026-01-31"
+    ],
+    "expected": 30
+   },
+   {
+    "args": [
+     "2026-03-01",
+     "2026-02-01"
+    ],
+    "expected": -28
+   }
+  ]
+ },
+ "isLeapYear": {
+  "signature": "isLeapYear(year: number): boolean",
+  "description": "true for Gregorian leap years",
+  "cases": [
+   {
+    "args": [
+     2024
+    ],
+    "expected": true
+   },
+   {
+    "args": [
+     1900
+    ],
+    "expected": false
+   },
+   {
+    "args": [
+     2000
+    ],
+    "expected": true
+   },
+   {
+    "args": [
+     2026
+    ],
+    "expected": false
+   }
+  ]
+ },
+ "addDays": {
+  "signature": "addDays(date: string, days: number): string",
+  "description": "the ISO date (YYYY-MM-DD, UTC) days after date; days may be negative",
+  "cases": [
+   {
+    "args": [
+     "2026-02-27",
+     3
+    ],
+    "expected": "2026-03-02"
+   },
+   {
+    "args": [
+     "2026-01-01",
+     -1
+    ],
+    "expected": "2025-12-31"
+   }
+  ]
+ },
+ "weekday": {
+  "signature": "weekday(date: string): string",
+  "description": "the English weekday name of an ISO date (UTC)",
+  "cases": [
+   {
+    "args": [
+     "2026-12-14"
+    ],
+    "expected": "Monday"
+   },
+   {
+    "args": [
+     "2000-01-01"
+    ],
+    "expected": "Saturday"
+   }
+  ]
+ },
+ "formatBytes": {
+  "signature": "formatBytes(n: number): string",
+  "description": "a byte count as B, KB, MB or GB with one decimal for KB and above (1024 based), e.g. 1536 -> \"1.5 KB\"",
+  "cases": [
+   {
+    "args": [
+     512
+    ],
+    "expected": "512 B"
+   },
+   {
+    "args": [
+     1536
+    ],
+    "expected": "1.5 KB"
+   },
+   {
+    "args": [
+     1048576
+    ],
+    "expected": "1.0 MB"
+   },
+   {
+    "args": [
+     5368709120
+    ],
+    "expected": "5.0 GB"
+   }
+  ]
+ },
+ "parseDuration": {
+  "signature": "parseDuration(s: string): number",
+  "description": "seconds in a duration like \"1h30m\", \"45s\" or \"2m5s\"",
+  "cases": [
+   {
+    "args": [
+     "1h30m"
+    ],
+    "expected": 5400
+   },
+   {
+    "args": [
+     "45s"
+    ],
+    "expected": 45
+   },
+   {
+    "args": [
+     "2m5s"
+    ],
+    "expected": 125
+   }
+  ]
+ },
+ "formatDuration": {
+  "signature": "formatDuration(seconds: number): string",
+  "description": "seconds as H:MM:SS",
+  "cases": [
+   {
+    "args": [
+     3661
+    ],
+    "expected": "1:01:01"
+   },
+   {
+    "args": [
+     59
+    ],
+    "expected": "0:00:59"
+   },
+   {
+    "args": [
+     0
+    ],
+    "expected": "0:00:00"
+   }
+  ]
+ },
+ "median": {
+  "signature": "median(values: number[]): number | null",
+  "description": "the median; the mean of the two middle values for an even count; null when empty",
+  "cases": [
+   {
+    "args": [
+     [
+      3,
+      1,
+      2
+     ]
+    ],
+    "expected": 2
+   },
+   {
+    "args": [
+     [
+      4,
+      1,
+      3,
+      2
+     ]
+    ],
+    "expected": 2.5
+   },
+   {
+    "args": [
+     []
+    ],
+    "expected": null
+   }
+  ]
+ },
+ "mode": {
+  "signature": "mode(values: number[]): number | null",
+  "description": "the most frequent value; the smallest among ties; null when empty",
+  "cases": [
+   {
+    "args": [
+     [
+      1,
+      2,
+      2,
+      3
+     ]
+    ],
+    "expected": 2
+   },
+   {
+    "args": [
+     [
+      3,
+      1,
+      1,
+      3
+     ]
+    ],
+    "expected": 1
+   },
+   {
+    "args": [
+     []
+    ],
+    "expected": null
+   }
+  ]
+ },
+ "variance": {
+  "signature": "variance(values: number[]): number",
+  "description": "the population variance; 0 when empty",
+  "cases": [
+   {
+    "args": [
+     [
+      2,
+      4,
+      4,
+      4,
+      5,
+      5,
+      7,
+      9
+     ]
+    ],
+    "expected": 4.0
+   },
+   {
+    "args": [
+     []
+    ],
+    "expected": 0
+   }
+  ]
+ },
+ "dotProduct": {
+  "signature": "dotProduct(a: number[], b: number[]): number",
+  "description": "the dot product of two equal-length vectors",
+  "cases": [
+   {
+    "args": [
+     [
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6
+     ]
+    ],
+    "expected": 32
+   },
+   {
+    "args": [
+     [],
+     []
+    ],
+    "expected": 0
+   }
+  ]
+ },
+ "transpose": {
+  "signature": "transpose(m: number[][]): number[][]",
+  "description": "the transposed matrix (rows become columns); [] for []",
+  "cases": [
+   {
+    "args": [
+     [
+      [
+       1,
+       2,
+       3
+      ],
+      [
+       4,
+       5,
+       6
+      ]
+     ]
+    ],
+    "expected": [
+     [
+      1,
+      4
+     ],
+     [
+      2,
+      5
+     ],
+     [
+      3,
+      6
+     ]
+    ]
+   },
+   {
+    "args": [
+     []
+    ],
+    "expected": []
+   }
+  ]
+ },
+ "deepEqualSimple": {
+  "signature": "deepEqualSimple(a: unknown, b: unknown): boolean",
+  "description": "true when two JSON-like values (numbers, strings, booleans, null, arrays, plain objects) are structurally equal",
+  "cases": [
+   {
+    "args": [
+     {
+      "a": [
+       1,
+       2
+      ]
+     },
+     {
+      "a": [
+       1,
+       2
+      ]
+     }
+    ],
+    "expected": true
+   },
+   {
+    "args": [
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    "expected": false
+   },
+   {
+    "args": [
+     null,
+     null
+    ],
+    "expected": true
+   }
+  ]
+ },
+ "groupByLength": {
+  "signature": "groupByLength(words: string[]): Record<number, string[]>",
+  "description": "words grouped by length, each group in original order",
+  "cases": [
+   {
+    "args": [
+     [
+      "a",
+      "bb",
+      "c",
+      "dd",
+      "eee"
+     ]
+    ],
+    "expected": {
+     "1": [
+      "a",
+      "c"
+     ],
+     "2": [
+      "bb",
+      "dd"
+     ],
+     "3": [
+      "eee"
+     ]
+    }
+   },
+   {
+    "args": [
+     []
+    ],
+    "expected": {}
+   }
+  ]
+ }
+}

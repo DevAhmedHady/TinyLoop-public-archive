@@ -1,0 +1,22 @@
+# Fixture net-fix-test: Fix an off-by-one bug that one xUnit test catches.
+# The suite copies seed/ to <tmp>/repo and this file to <tmp>/plan.yaml.
+plan: net-fix-test
+repo: ./repo
+defaults:
+  max_turns: 25
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+steps:
+- id: s1
+  title: Fix Pager.TotalPages
+  instructions: Pager.TotalPages in src/App/Pager.cs rounds down, so a partial last page is lost (tests
+    in tests/App.Tests/PagerTests.cs fail). Make it round up using integer arithmetic. Do not change the
+    tests.
+  read_first:
+  - src/App/Pager.cs
+  - tests/App.Tests/PagerTests.cs
+  allowed_paths:
+  - src/App/Pager.cs
+  verify:
+  - dotnet test tests/App.Tests --nologo -v q

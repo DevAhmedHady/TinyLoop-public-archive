@@ -1,0 +1,8 @@
+{
+  "name": "long-run-lib",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

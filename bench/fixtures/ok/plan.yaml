@@ -1,0 +1,13 @@
+# Fixture ok: startup cost. The answer is "OK" with no tool calls.
+plan: ok
+repo: ./repo
+defaults:
+  max_turns: 3
+steps:
+- id: s1
+  title: Reply with OK
+  instructions: Reply with exactly OK and nothing else. Do not call any tools.
+  allowed_paths:
+  - README.md
+  verify:
+  - node -e "process.exit(0)"

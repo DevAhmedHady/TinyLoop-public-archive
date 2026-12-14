@@ -1,0 +1,22 @@
+{
+  "data": [
+    {
+      "architecture": {
+        "input_modalities": [
+          "text"
+        ],
+        "output_modalities": [
+          "text"
+        ]
+      },
+      "context_length": 131072,
+      "context_window": 131072,
+      "created": 1797252394,
+      "id": "Qwen4-35B-A3B",
+      "max_model_len": 131072,
+      "object": "model",
+      "owned_by": "ninfer"
+    }
+  ],
+  "object": "list"
+}

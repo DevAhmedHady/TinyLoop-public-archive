@@ -1,0 +1,21 @@
+# Fixture ts-fix-test: Fix an off-by-one bug that breaks one test.
+# The suite copies seed/ to <tmp>/repo and this file to <tmp>/plan.yaml.
+plan: ts-fix-test
+repo: ./repo
+defaults:
+  max_turns: 25
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+steps:
+- id: s1
+  title: Fix range end bound
+  instructions: The tests in test/range.test.ts fail because range() in src/range.ts excludes the end
+    value. Fix src/range.ts so the end is included. Do not change the tests.
+  read_first:
+  - src/range.ts
+  - test/range.test.ts
+  allowed_paths:
+  - src/range.ts
+  verify:
+  - npm test

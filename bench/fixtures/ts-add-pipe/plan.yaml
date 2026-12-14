@@ -1,0 +1,26 @@
+# Fixture ts-add-pipe: Add a formatting function (pipe-style) that a spec already tests.
+# The suite copies seed/ to <tmp>/repo and this file to <tmp>/plan.yaml.
+plan: ts-add-pipe
+repo: ./repo
+defaults:
+  max_turns: 25
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+steps:
+- id: s1
+  title: Add formatMoney
+  instructions: 'In src/format.ts add and export `formatMoney(amount: number, currency: string): string`.
+
+    It returns the currency code, a space, then the amount with two decimals and comma thousands
+
+    separators; a negative amount puts the minus sign after the space: formatMoney(-1234.5, ''EUR'')
+
+    is ''EUR -1,234.50''. Do not change test/format.test.ts.'
+  read_first:
+  - src/format.ts
+  - test/format.test.ts
+  allowed_paths:
+  - src/format.ts
+  verify:
+  - npm test

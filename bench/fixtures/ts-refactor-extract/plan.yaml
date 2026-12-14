@@ -1,0 +1,27 @@
+# Fixture ts-refactor-extract: Extract duplicated logic into a shared function.
+# The suite copies seed/ to <tmp>/repo and this file to <tmp>/plan.yaml.
+plan: ts-refactor-extract
+repo: ./repo
+defaults:
+  max_turns: 25
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+steps:
+- id: s1
+  title: Extract computeTax
+  instructions: 'src/invoice.ts and src/report.ts both compute tax inline as Math.round(net * 0.14 * 100)
+    / 100.
+
+    Create src/tax.ts exporting `computeTax(net: number): number` with that formula, and make both
+
+    files import it from ''./tax.ts'' instead of computing inline. Behaviour must not change.'
+  read_first:
+  - src/invoice.ts
+  - src/report.ts
+  allowed_paths:
+  - src/tax.ts
+  - src/invoice.ts
+  - src/report.ts
+  verify:
+  - npm test

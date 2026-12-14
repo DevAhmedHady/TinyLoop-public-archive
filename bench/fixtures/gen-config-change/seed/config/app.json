@@ -1,0 +1,8 @@
+{
+  "name": "billing",
+  "logLevel": "warn",
+  "http": {
+    "port": 8080,
+    "timeoutMs": 5000
+  }
+}

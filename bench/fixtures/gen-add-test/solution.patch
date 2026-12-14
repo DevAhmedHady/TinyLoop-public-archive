@@ -1,0 +1,13 @@
+diff --git a/test/slug.test.js b/test/slug.test.js
+new file mode 100644
+index 0000000..5124bcf
+--- /dev/null
++++ b/test/slug.test.js
+@@ -0,0 +1,7 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { slugify } from '../lib/slug.js';
++
++test('lowercases and joins words', () => assert.equal(slugify('Hello, World!'), 'hello-world'));
++test('strips accents', () => assert.equal(slugify('Crème Brûlée'), 'creme-brulee'));
++test('trims dashes', () => assert.equal(slugify('  --a  b--  '), 'a-b'));

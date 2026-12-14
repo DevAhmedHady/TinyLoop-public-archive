@@ -1,0 +1,20 @@
+# Fixture gen-config-change: Change settings in a JSON config file.
+# The suite copies seed/ to <tmp>/repo and this file to <tmp>/plan.yaml.
+plan: gen-config-change
+repo: ./repo
+defaults:
+  max_turns: 25
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+steps:
+- id: s1
+  title: Tune app config
+  instructions: In config/app.json set logLevel to "debug", set http.timeoutMs to 10000 and add http.retries
+    = 3. Keep every other setting and keep the file valid JSON with 2-space indentation.
+  read_first:
+  - config/app.json
+  allowed_paths:
+  - config/app.json
+  verify:
+  - node verify.mjs

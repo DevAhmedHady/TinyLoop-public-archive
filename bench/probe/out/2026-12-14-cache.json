@@ -1,0 +1,114 @@
+{
+  "3000": [
+    {
+      "status": 200,
+      "ms": 231,
+      "ttfbMs": 6,
+      "ttftMs": 147,
+      "usage": {
+        "completion_tokens": 20,
+        "completion_tokens_details": {
+          "reasoning_tokens": 20
+        },
+        "prompt_tokens": 4462,
+        "prompt_tokens_details": {
+          "cached_tokens": 4449
+        },
+        "total_tokens": 4482
+      },
+      "content": ""
+    },
+    {
+      "status": 200,
+      "ms": 166,
+      "ttfbMs": 7,
+      "ttftMs": 90,
+      "usage": {
+        "completion_tokens": 20,
+        "completion_tokens_details": {
+          "reasoning_tokens": 20
+        },
+        "prompt_tokens": 4481,
+        "prompt_tokens_details": {
+          "cached_tokens": 4456
+        },
+        "total_tokens": 4501
+      },
+      "content": ""
+    },
+    {
+      "status": 200,
+      "ms": 210,
+      "ttfbMs": 5,
+      "ttftMs": 103,
+      "usage": {
+        "completion_tokens": 20,
+        "completion_tokens_details": {
+          "reasoning_tokens": 20
+        },
+        "prompt_tokens": 4500,
+        "prompt_tokens_details": {
+          "cached_tokens": 4475
+        },
+        "total_tokens": 4520
+      },
+      "content": ""
+    }
+  ],
+  "30000": [
+    {
+      "status": 200,
+      "ms": 202,
+      "ttfbMs": 6,
+      "ttftMs": 116,
+      "usage": {
+        "completion_tokens": 20,
+        "completion_tokens_details": {
+          "reasoning_tokens": 20
+        },
+        "prompt_tokens": 45978,
+        "prompt_tokens_details": {
+          "cached_tokens": 45965
+        },
+        "total_tokens": 45998
+      },
+      "content": ""
+    },
+    {
+      "status": 200,
+      "ms": 284,
+      "ttfbMs": 6,
+      "ttftMs": 166,
+      "usage": {
+        "completion_tokens": 20,
+        "completion_tokens_details": {
+          "reasoning_tokens": 20
+        },
+        "prompt_tokens": 45997,
+        "prompt_tokens_details": {
+          "cached_tokens": 45965
+        },
+        "total_tokens": 46017
+      },
+      "content": ""
+    },
+    {
+      "status": 200,
+      "ms": 554,
+      "ttfbMs": 7,
+      "ttftMs": 196,
+      "usage": {
+        "completion_tokens": 20,
+        "completion_tokens_details": {
+          "reasoning_tokens": 20
+        },
+        "prompt_tokens": 46016,
+        "prompt_tokens_details": {
+          "cached_tokens": 45965
+        },
+        "total_tokens": 46036
+      },
+      "content": ""
+    }
+  ]
+}

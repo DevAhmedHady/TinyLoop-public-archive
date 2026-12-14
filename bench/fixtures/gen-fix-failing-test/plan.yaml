@@ -1,0 +1,22 @@
+# Fixture gen-fix-failing-test: Fix a parser bug exposed by a failing test.
+# The suite copies seed/ to <tmp>/repo and this file to <tmp>/plan.yaml.
+plan: gen-fix-failing-test
+repo: ./repo
+defaults:
+  max_turns: 25
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+steps:
+- id: s1
+  title: Fix quoted CSV fields
+  instructions: 'parseCsvLine in lib/csv.js splits on every comma, so quoted fields break (see test/csv.test.js).
+    Rewrite it as a small state machine: commas inside double quotes are part of the field, a doubled
+    quote "" inside quotes is one quote, the surrounding quotes are removed. Do not change the tests.'
+  read_first:
+  - lib/csv.js
+  - test/csv.test.js
+  allowed_paths:
+  - lib/csv.js
+  verify:
+  - npm test

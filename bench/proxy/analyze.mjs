@@ -30,7 +30,8 @@ const outFile = path.resolve(outArg === -1 ? path.join(logDir, 'analysis.json') 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
 /**
- * Raw substring of the top-level `"messages"` value in a JSON body, or null.
+ * Raw substring of the top-level value of `key` (an array or object, from its
+ * opening bracket to its closing one) in a JSON body, or null.
  * @param {string} text
  * @returns {string | null}
  */
@@ -46,6 +47,7 @@ function extractRawValue(text, key) {
       i++;
       while (i < text.length && /\s/.test(text[i])) i++;
       const open = text[i];
+      const valueStart = i;
       if (open === '[' || open === '{') {
         const close = open === '[' ? ']' : '}';
         let depth = 0;
@@ -59,11 +61,39 @@ function extractRawValue(text, key) {
             else if (c === '"') inStr = false;
           } else if (c === '"') inStr = true;
           else if (c === open) depth++;
-          else if (c === close && --depth === 0) return text.slice(at + needle.length, i + 1);
+          else if (c === close && --depth === 0) return text.slice(valueStart, i + 1);
         }
       }
     }
     from = at + needle.length;
+  }
+  return null;
+}
+
+/**
+ * Raw text of the first element of a raw JSON array, or null.
+ * @param {string} arrayText
+ * @returns {string | null}
+ */
+function firstElementRaw(arrayText) {
+  let i = 1;
+  while (i < arrayText.length && /\s/.test(arrayText[i])) i++;
+  const start = i;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (; i < arrayText.length; i++) {
+    const c = arrayText[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (c === '\\') esc = true;
+      else if (c === '"') inStr = false;
+    } else if (c === '"') inStr = true;
+    else if (c === '{' || c === '[') depth++;
+    else if (c === '}' || c === ']') {
+      if (depth === 0) return start < i ? arrayText.slice(start, i).trimEnd() : null;
+      if (--depth === 0) return arrayText.slice(start, i + 1);
+    } else if (c === ',' && depth === 0) return arrayText.slice(start, i).trimEnd();
   }
   return null;
 }
@@ -109,6 +139,12 @@ for (const rec of requests) {
     tools: null, // null: not applicable; true/false: same as baseline / differs
     messagesBytes: messagesRaw?.length ?? null,
     messagesSha256: messagesRaw ? sha256(messagesRaw) : null,
+    // Frozen-prefix hash (plan §3.1): raw tools value + raw first message.
+    // Identical across every request of a run, and across steps of a plan.
+    prefixSha256: messagesRaw ? sha256(`${toolsRaw ?? ''}\n${firstElementRaw(messagesRaw) ?? ''}`) : null,
+    firstByteMs: usageBySeq.get(rec.seq)?.firstByteMs ?? null,
+    firstTokenMs: usageBySeq.get(rec.seq)?.firstTokenMs ?? null,
+    totalMs: usageBySeq.get(rec.seq)?.totalMs ?? null,
     promptTokens: usage?.prompt_tokens ?? null,
     cachedTokens: usage?.prompt_tokens_details?.cached_tokens ?? null,
     completionTokens: usage?.completion_tokens ?? null,
@@ -129,7 +165,8 @@ for (const rec of requests) {
       const limit = Math.min(prev.length, inner.length);
       while (n < limit && prev[n] === inner[n]) n++;
       const extendsPrev = inner.startsWith(prev) && (n === inner.length || inner[n] === ',');
-      row.prefix = extendsPrev ? 'extends-prev' : `DIVERGED at byte ${n}`;
+      // Report the divergence as a UTF-8 byte offset, not a UTF-16 index.
+      row.prefix = extendsPrev ? 'extends-prev' : `DIVERGED at byte ${Buffer.byteLength(inner.slice(0, n))}`;
       if (!extendsPrev) {
         chainStable = false;
         firstBreak ??= rec.seq;
@@ -146,6 +183,7 @@ const analysis = {
   runDir: logDir,
   analyzedAt: new Date().toISOString(),
   baselineMessagesSha256: baselineMessages ? sha256(baselineMessages) : null,
+  prefixHashes: [...new Set(rows.map((r) => r.prefixSha256).filter(Boolean))],
   chainStable,
   firstBreak,
   requests: rows,
@@ -155,13 +193,14 @@ fs.writeFileSync(outFile, JSON.stringify(analysis, null, 2) + '\n');
 const pad = (s, n) => String(s ?? '-').padEnd(n);
 console.log(
   pad('seq', 5) + pad('status', 7) + pad('bodyB', 8) + pad('msgB', 8) +
-  pad('prefix', 24) + pad('tools', 7) + pad('prompt', 8) + pad('cached', 8) + pad('compl', 8),
+  pad('prefix', 24) + pad('tools', 7) + pad('pfxHash', 10) + pad('prompt', 8) + pad('cached', 8) +
+    pad('compl', 8) + pad('ttfbMs', 8) + pad('ttftMs', 8) + pad('totalMs', 8),
 );
 for (const r of rows) {
   console.log(
     pad(r.seq, 5) + pad(r.status, 7) + pad(r.bodyBytes, 8) + pad(r.messagesBytes, 8) +
-    pad(r.prefix, 24) + pad(r.tools, 7) + pad(r.promptTokens, 8) +
-    pad(r.cachedTokens, 8) + pad(r.completionTokens, 8),
+    pad(r.prefix, 24) + pad(r.tools, 7) + pad(r.prefixSha256?.slice(0, 8), 10) + pad(r.promptTokens, 8) +
+    pad(r.cachedTokens, 8) + pad(r.completionTokens, 8) + pad(r.firstByteMs, 8) + pad(r.firstTokenMs, 8) + pad(r.totalMs, 8),
   );
 }
 console.log(

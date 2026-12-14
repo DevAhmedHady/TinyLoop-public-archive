@@ -1,0 +1,22 @@
+# Fixture gen-add-test: Write tests for an existing function.
+# The suite copies seed/ to <tmp>/repo and this file to <tmp>/plan.yaml.
+plan: gen-add-test
+repo: ./repo
+defaults:
+  max_turns: 25
+  token_budget: 24000
+  repair_attempts: 2
+  on_fail: stop
+steps:
+- id: s1
+  title: Test slugify
+  instructions: 'Create test/slug.test.js using node:test and node:assert/strict with at least three test()
+    cases for slugify from lib/slug.js: punctuation and case, accents, leading/trailing separators. Do
+    not change lib/slug.js.'
+  read_first:
+  - lib/slug.js
+  allowed_paths:
+  - test/slug.test.js
+  verify:
+  - node verify.mjs
+  - npm test

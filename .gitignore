@@ -63,3 +63,15 @@ native/system/test/bin/
 
 # TinyLoop harness status directory (runs, transcripts)
 /.tinyloop/
+
+# TinyLoop bench helpers live in bench/lib/ (not build output like the other lib/ folders)
+!/bench/lib/
+
+# TinyLoop bench: raw proxy logs (request bodies) and scratch
+/bench/results/**/proxy*/
+/bench/results/**/ok/
+/bench/results/**/twenty/
+/tinyloop.config.yaml
+
+# pi baseline install (T0.5)
+/bench/baseline/pi/node_modules/
