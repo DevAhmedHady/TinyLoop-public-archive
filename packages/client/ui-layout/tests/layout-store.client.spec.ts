@@ -37,6 +37,18 @@ describe('createLayoutStore', () => {
     expect(write).not.toHaveBeenCalled()
   })
 
+  it('takes a suggested right panel width only while none is saved', () => {
+    const { store, actions } = createLayoutStore().create()
+    actions.setViewportWidth(1440)
+    actions.preferRightbar(320)
+    expect(store.getSnapshot().layoutInfo.rightbar).toBe(320)
+    actions.preferRightbar(500)
+    expect(store.getSnapshot().layoutInfo.rightbar).toBe(320)
+    actions.setRightbar(600)
+    actions.preferRightbar(320)
+    expect(store.getSnapshot().layoutInfo.rightbar).toBe(600)
+  })
+
   it('clamps the sidebar to 264–420px', () => {
     const { store, actions } = createLayoutStore().create()
     actions.setSidebar(1)

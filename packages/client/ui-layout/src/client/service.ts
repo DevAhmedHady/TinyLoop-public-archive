@@ -51,6 +51,12 @@ export interface ILayout {
   openRightbar(track: boolean, fullscreen: boolean): void
   /** Report the right panel as hidden: no track, no handle. */
   closeRightbar(): void
+  /**
+   * Suggest the right panel's first-open width. Ignored once a width is saved (the user dragged
+   * the panel or it opened before), so a plugin can size its panel without overriding the user.
+   * @param px - the suggested width in pixels; clamped like a drag.
+   */
+  preferRightbar(px: number): void
 }
 
 /** Cross-plugin panel-action face (ctx.layout). */
@@ -102,5 +108,10 @@ export class LayoutController implements ILayout {
   /** Report the right panel as hidden: no track, no handle. */
   closeRightbar(): void {
     this.panels.closeRightbar()
+  }
+
+  /** Suggest the right panel's first-open width (ignored once one is saved). */
+  preferRightbar(px: number): void {
+    this.panels.preferRightbar(px)
   }
 }

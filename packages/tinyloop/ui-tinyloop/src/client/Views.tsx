@@ -1,6 +1,6 @@
 /** Chat header line and the Changes and Raw requests views. */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { useSessionData, type Panels } from './data.ts'
@@ -28,11 +28,33 @@ type ViewProps = PropsRuntime<'conversation.view'> & InjectFace<PanelsInjected>
  */
 export function HeaderInfo({ sessionId, panels }: HeaderProps) {
   const { data } = useSessionData(panels, sessionId)
+  const here = useRef<HTMLSpanElement>(null)
+  const changed = data?.changes.filter(file => file.status !== 'unchanged').length ?? 0
+  // The stock header takes static view labels: the Changes tab gets its count as an attribute
+  // (drawn by redesign.css), and the title its full text as a tooltip for when it is cut short.
+  useEffect(() => {
+    const header = here.current?.closest('header')
+    if (header == null) return
+    const apply = () => {
+      const tab = [...header.querySelectorAll<HTMLElement>('[data-conversation-tabs] [role="tab"]')]
+        .find(button => button.textContent.trim().startsWith('Changes'))
+      if (tab !== undefined) {
+        if (changed > 0) tab.dataset['tlCount'] = String(changed)
+        else delete tab.dataset['tlCount']
+      }
+      const crumbs = header.querySelector<HTMLElement>('[class*="_crumbs"]')
+      if (crumbs !== null) crumbs.title = crumbs.textContent.trim()
+    }
+    apply()
+    // The tabs mount and fold after this line renders; only attributes are written, so no loop.
+    const observer = new MutationObserver(apply)
+    observer.observe(header, { childList: true, subtree: true })
+    return () => { observer.disconnect() }
+  }, [changed])
   if (data?.workdir == null) return null
-  const changed = data.changes.filter(file => file.status !== 'unchanged').length
   return (
-    <span className={css.headerInfo} title={data.workdir.workdir}>
-      <span>{tildePath(data.workdir.workdir)}</span>
+    <span ref={here} className={css.headerInfo} title={data.workdir.workdir}>
+      <span className={css.headerPath}>{tildePath(data.workdir.workdir)}</span>
       {data.workdir.branch !== null && <><span className={css.headerSep}>·</span><span>⎇ {data.workdir.branch}</span></>}
       {data.workdir.isRepo && <><span className={css.headerSep}>·</span><span>{changed === 1 ? '1 file changed' : `${changed} files changed`}</span></>}
     </span>

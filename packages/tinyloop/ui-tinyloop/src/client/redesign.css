@@ -78,6 +78,26 @@ div:has(> [class*="_tabs"] > [data-conversation-tabs]) [class*="_titleCluster"] 
 }
 div:has(> [class*="_tabs"] > [data-conversation-tabs]) [class*="_titleCluster"] [class*="_crumbs"] { font-size: 14px; font-weight: 600; }
 div:has(> [class*="_tabs"] > [data-conversation-tabs]) [class*="_titleCluster"] > * { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Second line: the agent preset chip and separators keep their size; only the folder path shrinks
+   (ending in an ellipsis; the full path and title are tooltips). */
+[class*="_titleCluster"] [class*="_headerActions"] { display: flex; flex-wrap: nowrap; align-items: center; min-width: 0; }
+[class*="_titleCluster"] [class*="_headerActions"] * { flex-shrink: 0; }
+[class*="_titleCluster"] [class*="_headerActions"] [class*="_headerInfo"],
+[class*="_titleCluster"] [class*="_headerActions"] [class*="_headerPath"] { flex-shrink: 1; min-width: 0; }
+
+/* The Changes tab's file count (set by HeaderInfo). */
+[data-conversation-tabs] [role="tab"][data-tl-count] {
+  display: inline-flex !important; flex-direction: row !important; align-items: center !important; white-space: nowrap;
+}
+[data-conversation-tabs] [role="tab"][data-tl-count]::after {
+  /* The stock tab hides and positions its ::after; undo that for the badge. */
+  display: inline-block !important; position: static !important; inset: auto !important;
+  width: auto !important; height: auto !important; transform: none !important; opacity: 1 !important;
+  content: attr(data-tl-count);
+  margin-left: 6px; padding: 0 6px; border-radius: 999px;
+  font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums;
+  background: var(--tl-border-soft); color: var(--tl-text-2);
+}
 div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] {
   grid-column: 3 !important; grid-row: 1; width: auto !important; padding: 0 !important; margin: 0 !important;
 }
@@ -90,8 +110,12 @@ div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] { alig
 /* The header element itself has a definite width (the slot wrapper above the tabs is display: contents). */
 header:has([data-conversation-tabs]) { container: tl-header / inline-size; }
 div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] { justify-content: flex-end; }
-@container tl-header (min-width: 760px) {
-  [class*="_tabs"]:has(> [data-conversation-tabs]) { min-width: 412px; }
+@container tl-header (min-width: 560px) {
+  /* 412 px is what the fold rule needs for three tabs; the pill itself is about 260 px, so the box
+     reaches 130 px back over the title column, and only the tabs take clicks. */
+  header div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] { min-width: 412px; margin-left: -130px !important; pointer-events: none;
+    display: flex !important; justify-content: flex-end !important; }
+  header div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] > * { pointer-events: auto; }
 }
 
 /* ---- Tool calls: the grouped card ---- */

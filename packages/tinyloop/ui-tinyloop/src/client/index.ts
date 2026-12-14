@@ -40,6 +40,8 @@ const ID = '@deepseek-ai/dsh-client-ui-tinyloop'
 const PLANS_PANEL = 'tinyloop-plans'
 const PROJECTS_PANEL = 'tinyloop-projects'
 const INSPECTOR_KIND = 'tinyloop-inspector'
+/** First-open width of the right panel when the inspector opens it (the design's column). */
+const INSPECTOR_WIDTH = 320
 /** Row id of the NInfer provider route (apps/desktop-host/cordis.patch.yml). */
 const NINFER_ROW = 'llm-pi-ai-ninfer'
 const PI_AI_NS = 'llm-pi-ai'
@@ -118,7 +120,11 @@ function registerPanels(ctx: Context): void {
     name: 'conversation.session.header.utilities', id: 'tinyloop-inspector', order: -5,
     inject: (sessionId: SessionId) => ({
       panels,
-      toggleInspector: () => { ctx.sidebarRight.openTabIn(sessionId, INSPECTOR_KIND) },
+      toggleInspector: () => {
+        // The design's inspector column is narrow; this applies only until the user drags the panel.
+        ctx.layout.preferRightbar(INSPECTOR_WIDTH)
+        ctx.sidebarRight.openTabIn(sessionId, INSPECTOR_KIND)
+      },
     }),
   }, InspectorButton))
   ctx.slots.inject('conversation.view', () => ctx.slots.register({

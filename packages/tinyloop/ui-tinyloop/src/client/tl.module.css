@@ -101,6 +101,7 @@
   text-overflow: ellipsis;
 }
 .headerSep { opacity: 0.6; }
+.headerPath { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .headerButton {
   display: inline-flex;
   align-items: center;
