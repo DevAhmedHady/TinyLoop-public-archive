@@ -1,8 +1,9 @@
 {
   "name": "tinyloop",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "TinyLoop — lean local coding-agent harness for the NInfer server. Plan: AiAgentGuide/LeanHarnessPlan.md",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -10,16 +11,30 @@
   "bin": {
     "tinyloop": "lib/main.js"
   },
+  "files": [
+    "lib/",
+    "!lib/test/",
+    "!lib/**/*.test.*",
+    "PROMPT.md",
+    "PLAN_FORMAT.md",
+    "TINYLOOP.md",
+    "tinyloop.config.example.yaml",
+    "NOTICE",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test \"lib/**/*.test.js\"",
     "proxy": "node bench/proxy/proxy.mjs",
-    "clean": "node -e \"require('fs').rmSync('lib',{recursive:true,force:true})\""
+    "clean": "node -e \"require('fs').rmSync('lib',{recursive:true,force:true})\"",
+    "prompt-md": "tsc -p tsconfig.json && node lib/cli/render-prompt.js"
   },
   "dependencies": {
     "yaml": "^2.9.0"
   },
   "devDependencies": {
-    "@types/node": "^25.5.0",
+    "@types/node": "^22.10.0",
     "typescript": "^6.0.3"
   }
 }
