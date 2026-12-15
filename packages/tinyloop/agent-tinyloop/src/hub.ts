@@ -55,6 +55,8 @@ export class TinyLoopHub {
   private readonly probes = new Map<string, ServerProbe>()
   private readonly cache = new Map<string, { at: number; value: Promise<ServerStatus> }>()
   private readonly revisions = new Map<string, number>()
+  /** Decode rate of each session's request in flight, until its response is recorded. */
+  private readonly liveRates = new Map<string, number>()
   private globalRevision = 0
 
   constructor(
@@ -86,10 +88,20 @@ export class TinyLoopHub {
 
   /** Engine hook: a response of this session was recorded. */
   noteActivity(sessionId: string): void {
+    // The response is on disk now: its recorded rate replaces the live estimate.
+    this.liveRates.delete(sessionId)
     this.revisions.set(sessionId, (this.revisions.get(sessionId) ?? 0) + 1)
     this.globalRevision++
     const stats = this.runFiles.stats(sessionId)
     if (stats.lastDecodeTokS !== null) this.probes.get(this.statusProvider)?.noteDecodeRate(stats.lastDecodeTokS)
+  }
+
+  /** Engine hook: decode rate of the request that is still streaming. */
+  noteLiveRate(sessionId: string, tokS: number): void {
+    this.liveRates.set(sessionId, tokS)
+    this.probes.get(this.statusProvider)?.noteDecodeRate(tokS)
+    this.revisions.set(sessionId, (this.revisions.get(sessionId) ?? 0) + 1)
+    this.globalRevision++
   }
 
   private workdirOf(sessionId: string): string | undefined {
@@ -127,7 +139,9 @@ export class TinyLoopHub {
 
   async session(sessionId: string): Promise<SessionPanelData> {
     const workdir = this.workdirOf(sessionId)
-    const stats = this.runFiles.stats(sessionId)
+    const recorded = this.runFiles.stats(sessionId)
+    const live = this.liveRates.get(sessionId)
+    const stats = live === undefined ? recorded : { ...recorded, lastDecodeTokS: Math.round(live) }
     return {
       sessionId,
       engine: workdir !== undefined || stats.requests > 0,

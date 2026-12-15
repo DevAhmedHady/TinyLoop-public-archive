@@ -17,6 +17,7 @@ import { createSession, runTurns, type Limits, type LoopEvents, type Session as 
 import { prefixFor } from 'tinyloop/src/prefix.ts'
 import type { AskUserAnswer, AskUserQuestion, TodoItem } from 'tinyloop/src/tools/types.ts'
 import { ChunkTranslator } from './stream.ts'
+import { DecodeMeter } from './live-rate.ts'
 import { resolveConnection, type TurnConnection } from './connection.ts'
 import { ConversationStore } from './store.ts'
 import { parsePlanCommand, runPlanTurn } from './plan.ts'
@@ -40,6 +41,8 @@ export interface EngineOptions {
   readonly planRuns?: PlanRuns
   /** Called after each model response of a session (the panels refresh). */
   readonly onActivity?: (sessionId: string) => void
+  /** Streaming decode rate of the request in flight, updated while it runs. */
+  readonly onLiveRate?: (sessionId: string, tokS: number) => void
   /** Projects: instructions and files added to the first message of a new chat. */
   readonly projects?: ProjectStore
   /** Called when a session's turn starts, with its working folder. */
@@ -149,7 +152,7 @@ export function createTinyLoopEngine(ctx: Context, options: EngineOptions): Turn
         `tinyloop: turn ${run.turn} of ${run.agent.id} (${mode}${subagents ? '+subagents' : ''}) `
         + `on ${connection.describe}; prefix ${prefixFor(config.shell).sha256.slice(0, 8)}`,
       )
-      const sink = { files: runFiles, seq: runFiles.requests(run.agent.id).length, notify: options.onActivity, desk: options.desk, runDir }
+      const sink = { files: runFiles, seq: runFiles.requests(run.agent.id).length, notify: options.onActivity, liveRate: options.onLiveRate, desk: options.desk, runDir }
       // A new conversation starts with its project's instructions and files (the prefix is unchanged).
       if (saved === undefined) options.projects?.claimNew(run.agent.id, workdir)
       const projectPreamble = saved === undefined ? options.projects?.preamble(run.agent.id) ?? '' : ''
@@ -184,7 +187,7 @@ async function drive(
   limits: Limits,
   connection: TurnConnection,
   store: ConversationStore,
-  sink: { files: RunFiles; seq: number; notify: ((sessionId: string) => void) | undefined; desk: Desk | undefined; runDir: string },
+  sink: { files: RunFiles; seq: number; notify: ((sessionId: string) => void) | undefined; liveRate?: ((sessionId: string, tokS: number) => void) | undefined; desk: Desk | undefined; runDir: string },
   preamble = '',
 ): Promise<TurnEndReason> {
   const route = { provider: run.selection.provider, model: run.selection.model }
@@ -192,6 +195,7 @@ async function drive(
   let step: TurnEngineStep | undefined
   let attempt: TurnEngineAttempt | undefined
   let translator: ChunkTranslator | undefined
+  const meter = new DecodeMeter((tokS) => { sink.liveRate?.(run.agent.id, tokS) })
   const events: LoopEvents = {
     onRequest: () => {
       // The transcript's request line is written just before this event; keep the exact body it sends.
@@ -206,8 +210,12 @@ async function drive(
       const current = step.attempt()
       attempt = current
       translator = new ChunkTranslator((chunk) => { current.push(chunk) })
+      meter.reset()
     },
-    onDelta: (delta) => { translator?.push(delta) },
+    onDelta: (delta) => {
+      translator?.push(delta)
+      if (delta.kind !== 'tool' ? delta.text !== '' : delta.argumentsDelta !== '') meter.push()
+    },
     onTurn: (turn) => {
       translator?.finish(turn)
       attempt?.commit(route)
