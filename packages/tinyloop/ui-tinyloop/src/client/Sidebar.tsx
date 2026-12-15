@@ -10,13 +10,15 @@
  * another TinyLoop plugin can fill a tab; with no occupant the views here show.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import type { InjectFace, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { TinyLoopPlanCheck, TinyLoopPlanFile, TinyLoopPlanRun } from '../types.ts'
 import { useCell, useSessionData, type Panels } from './data.ts'
 import { samePath, useSource, type DeskData } from './desk.ts'
 import { clock, since, tildePath } from './format.ts'
 import type { SessionRow, Source, WorkspaceListSnapshot } from './Projects.tsx'
+import type { ChatTabs } from './tabs.ts'
+import { TABS_PANEL } from './Tabs.tsx'
 import css from './redesign.module.css'
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
@@ -43,7 +45,10 @@ export interface SidebarInjected {
   workspaces: Source<WorkspaceListSnapshot>
   sessions: Source<{ readonly byId: Readonly<Record<string, SessionRow>> }>
   panelInfo: Source<{ readonly activePanelId: string | null }>
-  openSession: (sessionId: string) => void
+  /** Open a chat; `newTab` opens it as a tab of the tabs view (Ctrl or Cmd click, middle click). */
+  openSession: (sessionId: string, newTab?: boolean) => void
+  /** Chat tabs, for the highlighted row while the tabs view shows. */
+  tabs: ChatTabs
   openPlans: (runId: string | null) => void
   startChat: (workspaceId: string | undefined, prompt?: string) => void
   /** Open the Projects page, on one project or on the list (null). */
@@ -214,6 +219,8 @@ function RunningGroup(props: Props & { chats: ReturnType<typeof useChats> }) {
 function useActiveSessionId(props: Props): string | null {
   const activePanelId = useSource(props.panelInfo).activePanelId
   const byId = useSource(props.sessions).byId
+  const tabs = useCell(props.tabs.state)
+  if (activePanelId === TABS_PANEL) return tabs.panes[tabs.focus] ?? null
   if (activePanelId !== null) return null
   for (const [id, row] of Object.entries(byId)) {
     if ((row.retainedBy?.mainView ?? 0) > 0) return id
@@ -382,7 +389,8 @@ function RunningCard({ panels, openSession, id, title, workspace, seconds }: Run
         event.dataTransfer.setData(CHAT_DRAG_TYPE, id)
         event.dataTransfer.effectAllowed = 'move'
       }}
-      onClick={() => { openSession(id) }}
+      onClick={(event) => { openSession(id, event.ctrlKey || event.metaKey) }}
+      onAuxClick={(event) => { if (event.button === 1) openSession(id, true) }}
     >
       <span className={css.runTitle}><span className={css.pulseDot} /><span className={css.clip}>{title === '' ? 'New chat' : title}</span></span>
       <span className={css.runMeta}>{workspace}{turn} · {clock(Math.round(seconds))}</span>
@@ -426,9 +434,10 @@ function ChatRow({
   chat: ReturnType<typeof useChats>[number]
   now: number
   active: boolean
-  open: (sessionId: string) => void
+  open: (sessionId: string, newTab?: boolean) => void
 }) {
-  const onClick = useCallback(() => { open(chat.id) }, [open, chat.id])
+  const onClick = useCallback((event: MouseEvent) => { open(chat.id, event.ctrlKey || event.metaKey) }, [open, chat.id])
+  const onAuxClick = useCallback((event: MouseEvent) => { if (event.button === 1) open(chat.id, true) }, [open, chat.id])
   return (
     <button
       type="button"
@@ -440,6 +449,7 @@ function ChatRow({
         event.dataTransfer.effectAllowed = 'move'
       }}
       onClick={onClick}
+      onAuxClick={onAuxClick}
       data-archived={chat.archived ? '' : undefined}
     >
       <span className={css.sideItemTitle}>{chat.row.running && <span className={css.pulseDot} />}<span className={css.clip}>{chat.row.displayTitle === '' ? 'New chat' : chat.row.displayTitle}</span></span>

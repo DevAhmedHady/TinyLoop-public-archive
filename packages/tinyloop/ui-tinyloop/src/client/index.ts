@@ -8,6 +8,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import remote from '@deepseek-ai/dsh-client-ui-tinyloop/remote'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
@@ -17,7 +18,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
-import { Panels } from './data.ts'
+import { Cell, Panels } from './data.ts'
 import { DeskData } from './desk.ts'
 import { registerRedesign } from './redesign.tsx'
 import { TinyLoopMark, TinyLoopName } from './Brand.tsx'
@@ -28,6 +29,8 @@ import { ProjectsIcon, ProjectsPage, type ProjectsInjected } from './Projects.ts
 import { LocalServers, NinferCardStatus } from './Settings.tsx'
 import { TINYLOOP_TOKENS } from './theme.ts'
 import { ChangesView, HeaderInfo } from './Views.tsx'
+import { TABS_PANEL, TabConversation, TabsHeaderButton, TabsIcon, TabsPage, type TabConversationInjected, type TabsInjected } from './Tabs.tsx'
+import { ChatTabs, replaceTab, showTab, splitTab } from './tabs.ts'
 import './tinyloop.css'
 import './redesign.css'
 
@@ -88,8 +91,12 @@ function registerPanels(ctx: Context): void {
       startChat,
     }),
   }, PlansPage))
+  const tabs = new ChatTabs()
+  const openChat = registerTabs(ctx, tabs)
   // The Plans screen opens from the sidebar's Chats / Plans / History switch (redesign.tsx), not a panel row.
   registerRedesign(ctx, {
+    tabs,
+    openChat,
     panels,
     desk,
     startChat,
@@ -142,6 +149,107 @@ function registerPanels(ctx: Context): void {
   ctx.slots.inject('settings.models.footer', () => ctx.slots.register({
     name: 'settings.models.footer', id: 'tinyloop-local-servers', inject: injected,
   }, LocalServers))
+}
+
+/** What the tabs view reads of the Session list (ctx.sessions). */
+interface TabSessions {
+  readonly list: TabsInjected['sessions']
+  retain(target: SessionId, options: { readonly source: 'tinyloopTabs'; readonly facets: { readonly conversation: true } }): SessionReference
+}
+
+/**
+ * Chat tabs and split view: the main panel, its sidebar row, the header's
+ * Tabs button and "Open in new tab" / "Open beside" in each chat menu. Each
+ * open tab holds a Session reference from the first time the view shows
+ * until the tab closes.
+ * @param ctx - context with the mounted namespace.
+ * @param tabs - the window's tab state.
+ * @returns how the sidebar opens a chat: in the tabs view when it shows or a new tab is asked for, else normally.
+ */
+function registerTabs(ctx: Context, tabs: ChatTabs): (sessionId: string, newTab?: boolean) => void {
+  const sessions = ctx.get('sessions') as TabSessions | undefined
+  const openNormally = (sessionId: string) => { ctx.uiWorkspace.openSession(sessionId as SessionId) }
+  if (sessions === undefined) return openNormally
+  const onTabs = () => ctx.layout.panelInfo.getSnapshot().activePanelId === TABS_PANEL
+  /** Show the tabs view; from a chat in the normal view, that chat becomes a tab first. */
+  const enter = (current: string | undefined) => {
+    if (!onTabs() && current !== undefined && sessions.list.getSnapshot().byId[current]?.blank !== true) {
+      tabs.update(state => state.tabs.includes(current) ? state : showTab(state, current))
+    }
+    ctx.layout.selectPanel(TABS_PANEL as Parameters<typeof ctx.layout.selectPanel>[0])
+  }
+  const onScreen = (): string | undefined =>
+    ctx.layout.panelInfo.getSnapshot().activePanelId === null ? ctx.sidebarRight.mounted.getSnapshot() : undefined
+
+  const references = new Cell<ReadonlyMap<string, SessionReference>>(new Map())
+  ctx.effect(() => {
+    let held = new Map<string, SessionReference>()
+    let started = false
+    const sync = () => {
+      started ||= onTabs()
+      if (!started) return
+      const next = new Map<string, SessionReference>()
+      for (const id of tabs.state.get().tabs) {
+        next.set(id, held.get(id) ?? sessions.retain(id as SessionId, { source: 'tinyloopTabs', facets: { conversation: true } }))
+      }
+      for (const [id, reference] of held) if (!next.has(id)) reference.release()
+      held = next
+      references.set(next)
+    }
+    sync()
+    const offTabs = tabs.state.subscribe(sync)
+    const offPanel = ctx.layout.panelInfo.subscribe(sync)
+    return () => {
+      offTabs()
+      offPanel()
+      for (const reference of held.values()) reference.release()
+      held = new Map()
+    }
+  }, 'ui-tinyloop: tab Session references')
+
+  const conversationInjected: TabConversationInjected = {
+    openWorkspace: (workspaceId, adopt) => ctx.uiWorkspace.openWorkspace(workspaceId, adopt),
+  }
+  ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main', key: TABS_PANEL,
+    children: { 'tinyloop.tabs.conversation': { kind: 'single', scope: 'session', inject: conversationInjected } },
+    inject: (): TabsInjected => ({ tabs, references, sessions: sessions.list, openFull: openNormally }),
+  }, TabsPage))
+  ctx.slots.inject('tinyloop.tabs.conversation', () => ctx.slots.register({ name: 'tinyloop.tabs.conversation' }, TabConversation))
+  ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+    name: 'sidebar.panellist', id: TABS_PANEL, order: 3, label: () => 'Tabs',
+  }, TabsIcon))
+  ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
+    name: 'conversation.session.header.utilities', id: 'tinyloop-tabs', order: -5,
+    inject: (sessionId: SessionId) => ({ tabs, sessionId, openTabs: (id: string) => {
+      tabs.update(state => showTab(state, id))
+      ctx.layout.selectPanel(TABS_PANEL as Parameters<typeof ctx.layout.selectPanel>[0])
+    } }),
+  }, TabsHeaderButton))
+
+  const menus = ctx.get('contextMenus') as ContextMenus | undefined
+  const newTab = (sessionId: string) => {
+    enter(onScreen())
+    tabs.update(state => showTab(state, sessionId))
+  }
+  if (menus !== undefined) {
+    ctx.effect(() => menus.register({
+      id: 'tinyloop.tabs', target: 'session', order: 40,
+      resolve: ({ sessionId }) => [
+        { id: 'open-in-tab', label: 'Open in new tab', run: () => { newTab(sessionId) } },
+        { id: 'open-beside', label: 'Open beside (split view)', run: () => {
+          enter(onScreen())
+          tabs.update(state => splitTab(state, sessionId))
+        } },
+      ],
+    }), 'ui-tinyloop: chat tabs menu')
+  }
+
+  return (sessionId, asNewTab = false) => {
+    if (asNewTab) newTab(sessionId)
+    else if (onTabs()) tabs.update(state => replaceTab(state, sessionId))
+    else openNormally(sessionId)
+  }
 }
 
 /** What Projects needs of the Workspace registry (ctx.workspaces), typed locally. */

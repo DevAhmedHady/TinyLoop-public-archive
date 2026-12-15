@@ -20,6 +20,7 @@ import { AgentsChip, HeroFolders } from './Hero.tsx'
 import type { ProjectsInjected, Source } from './Projects.tsx'
 import { AboutIcon, AboutPage, KeyboardIcon, KeyboardPage, LimitsIcon, LimitsPage, ToolsIcon, ToolsPage } from './SettingsPages.tsx'
 import { SidebarTop } from './Sidebar.tsx'
+import type { ChatTabs } from './tabs.ts'
 
 /** What the redesign needs from the client entry. */
 export interface RedesignDeps {
@@ -28,6 +29,9 @@ export interface RedesignDeps {
   readonly startChat: (workspaceId: string | undefined, prompt?: string) => void
   readonly openPlans: (runId: string | null) => void
   readonly openProject: (projectId: string | null) => void
+  readonly tabs: ChatTabs
+  /** Open a chat from the sidebar: in the tabs view when it shows or `newTab` is set, else normally. */
+  readonly openChat: (sessionId: string, newTab?: boolean) => void
 }
 
 /** TinyLoop's tools, each drawn as one compact row. Stock views of the same names are shadowed (priority -1). */
@@ -61,7 +65,6 @@ export function registerRedesign(ctx: Context, deps: RedesignDeps): void {
   const { panels, desk } = deps
   const workspaces = ctx.get('workspaces') as { readonly list: ProjectsInjected['workspaces']; create(input: { path: string }): Promise<{ readonly path: string }> } | undefined
   const sessions = ctx.get('sessions') as { readonly list: ProjectsInjected['sessions'] } | undefined
-  const openSession = (sessionId: string) => { ctx.uiWorkspace.openSession(sessionId as SessionId) }
 
   if (workspaces !== undefined && sessions !== undefined) {
     ctx.slots.inject('sidebar.session.action', () => ctx.slots.register({
@@ -70,7 +73,7 @@ export function registerRedesign(ctx: Context, deps: RedesignDeps): void {
       children: { 'tinyloop.sidebar.section': { kind: 'keyed', scope: 'root' } },
       inject: () => ({
         panels, desk, workspaces: workspaces.list, sessions: sessions.list, panelInfo: ctx.layout.panelInfo,
-        openSession, openPlans: deps.openPlans, startChat: deps.startChat, openProject: deps.openProject,
+        openSession: deps.openChat, tabs: deps.tabs, openPlans: deps.openPlans, startChat: deps.startChat, openProject: deps.openProject,
       }),
     }, SidebarTop))
 
