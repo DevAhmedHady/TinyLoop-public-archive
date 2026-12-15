@@ -40,13 +40,42 @@ test('core command drops quoting, redirection, assignment, wrappers and output f
   assert.notEqual(coreCommand('git log | git shortlog'), 'git log', 'a real second command stays');
 });
 
+test('core command keeps distinct multi-statement commands separate', () => {
+  assert.notEqual(
+    coreCommand('cd repo; git diff blob1 blob2'),
+    coreCommand('cd repo; git diff blob3 blob4'),
+  );
+  assert.notEqual(
+    coreCommand('$base = git rev-parse :1:a.ts; git diff $base :2:a.ts'),
+    coreCommand('$base = git rev-parse :1:a.ts; git diff $base :3:a.ts'),
+  );
+  assert.notEqual(
+    coreCommand("$ErrorActionPreference = 'Continue'; git status"),
+    coreCommand("$ErrorActionPreference = 'Continue'; git diff"),
+  );
+  assert.notEqual(
+    coreCommand('git diff a b; cat file1.txt'),
+    coreCommand('git diff a b; cat file2.txt'),
+    'readback without a preceding file write stays part of the command',
+  );
+});
+
 test('near-repeat guard: replaying the merge-file loop warns at 4 and stops at 6', () => {
   const g = new NearRepeatGuard();
   const verdicts = VARIANTS.slice(0, 6).map((v, i) => g.record(v, `output ${i}`));
   assert.deepEqual(verdicts.slice(0, 3), ['ok', 'ok', 'ok']);
   assert.deepEqual(verdicts[3], { warn: NEAR_REPEAT_WARNING });
   assert.equal(verdicts[4], 'ok');
-  assert.equal(verdicts[5], 'fail');
+  assert.deepEqual(verdicts[5], { fail: 'near_repeat' });
+});
+
+test('near-repeat guard: intermittent checks across other commands do not trip stuck', () => {
+  const g = new NearRepeatGuard();
+  for (let i = 0; i < 8; i++) {
+    assert.equal(g.record('git status', `status ${i}`), 'ok');
+    assert.equal(g.record(`git diff blob${i} blob${i + 1}`, `diff ${i}`), 'ok');
+    assert.equal(g.record(`git show :1:file${i}.ts`, `show ${i}`), 'ok');
+  }
 });
 
 test('near-repeat guard resets on a file change, so test-edit-test cycles are fine', () => {
@@ -57,14 +86,22 @@ test('near-repeat guard resets on a file change, so test-edit-test cycles are fi
   }
 });
 
-test('same-output guard: different commands that keep printing nothing', () => {
+test('same-output guard: different commands that keep returning the same error stop as stuck', () => {
   const g = new NearRepeatGuard();
-  const out = '(no output)\nexit code 0';
-  const verdicts = Array.from({ length: 8 }, (_, i) => g.record(`probe-${i}`, out));
+  const err = 'fatal: ambiguous argument\nexit code 128';
+  const verdicts = Array.from({ length: 8 }, (_, i) => g.record(`probe-${i}`, err));
   assert.deepEqual(verdicts[3], { warn: SAME_OUTPUT_WARNING });
   assert.equal(verdicts[6], 'ok');
-  assert.equal(verdicts[7], 'fail');
-  assert.equal(new NearRepeatGuard().record('a', out), 'ok');
+  assert.deepEqual(verdicts[7], { fail: 'same_output' });
+  assert.equal(new NearRepeatGuard().record('a', err), 'ok');
+});
+
+test('same-output guard: distinct commands succeeding silently do not trip stuck', () => {
+  const g = new NearRepeatGuard();
+  const silent = '(no output)\nexit code 0';
+  for (let i = 0; i < 12; i++) {
+    assert.equal(g.record(`git diff blob${i} blob${i + 1}`, silent), 'ok');
+  }
 });
 
 test('progress guard: a reworded command is not progress', () => {

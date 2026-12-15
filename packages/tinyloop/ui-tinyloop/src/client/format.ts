@@ -56,3 +56,18 @@ export function since(iso: string, now = Date.now()): number {
   const t = new Date(iso).getTime()
   return Number.isNaN(t) ? 0 : (now - t) / 1000
 }
+
+/** Active duration in ms as "2h 15m", "42m", or "< 1m". */
+export function workDuration(ms: number): string {
+  if (ms <= 0) return '0m'
+  const mins = Math.round(ms / 60_000)
+  if (mins < 1) return '< 1m'
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`
+}
+
+/** Active duration in ms as decimal hours, e.g. "2.25 h". */
+export function decimalHours(ms: number): string {
+  return `${(Math.max(0, ms) / 3_600_000).toFixed(2)} h`
+}

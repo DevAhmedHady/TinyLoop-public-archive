@@ -14,6 +14,14 @@ import { ToolArgError, type ToolContext, type ToolResult } from './tools/types.j
 import { Transcript } from './transcript.js';
 
 export const MAX_CALLS_PER_TURN = 4;
+/** Trigger auto-compaction when context reaches this fraction of `limits.tokenBudget`. */
+export const AUTO_COMPACT_RATIO = 0.8;
+/** Minimum stored messages before auto-compaction will run (avoids compacting a single turn). */
+export const MIN_COMPACT_MESSAGES = 6;
+/** Maximum automatic compactions allowed in a single `runTurns` call. */
+export const MAX_COMPACTIONS_PER_RUN = 5;
+/** Conservative chars-per-token divisor for pre-send context estimation. */
+const ESTIMATE_CHARS_PER_TOKEN = 3.5;
 
 export type LoopResult = 'final' | 'max_turns' | 'budget_exceeded' | 'timeout' | 'model_error' | 'stuck' | 'aborted';
 
@@ -82,6 +90,14 @@ export interface StartOptions {
 export const NOTE_CUT_OFF =
   'Your tool call was cut off. Repeat it in smaller pieces; for a large write, write part of the file and add the rest with edit.';
 export const NOTE_EMPTY = 'Continue with the task, or give your final summary.';
+export const NOTE_COMPACT_PROMPT =
+  'Context limit is approaching. Write a concise, factual handoff summary of the conversation so far so work can continue seamlessly.\n'
+  + 'Include:\n'
+  + '- The user\'s original goal and key requirements\n'
+  + '- Files read, modified, or created (exact paths)\n'
+  + '- Important findings, decisions, and commands run\n'
+  + '- Current status and the exact next steps remaining\n'
+  + 'Do not call any tools; reply with the summary text only.';
 
 export function createSession(opts: StartOptions): Session {
   return {
@@ -123,11 +139,23 @@ export async function runTurns(
   const startTurns = s.turns;
   const wall = AbortSignal.timeout(Math.max(1, limits.wallClockS * 1000));
   const combined = signal ? AbortSignal.any([signal, wall]) : wall;
+  let compactions = 0;
+  let lastCompactTurn = -2;
 
   while (s.result === null) {
     if (signal?.aborted) return finish(s, 'aborted');
     if (Date.now() >= deadline) return finish(s, 'timeout');
     if (s.turns - startTurns >= limits.maxTurns) return finish(s, 'max_turns');
+
+    if (shouldAutoCompact(s, limits, compactions, lastCompactTurn)) {
+      const ok = await compactConversation(s, combined, events);
+      if (signal?.aborted) return finish(s, 'aborted');
+      if (wall.aborted) return finish(s, 'timeout');
+      if (ok) {
+        compactions++;
+        lastCompactTurn = s.turns;
+      }
+    }
 
     s.transcript.write('request', { turn: s.turns + 1, prefix: s.conversation.prefix.sha256, messages: s.conversation.messageCount });
     let turn: AssistantTurn;
@@ -230,10 +258,16 @@ export async function runTurns(
           if (call.name === 'shell' && typeof parsedArgs['command'] === 'string') {
             if (s.progress.noteShell(parsedArgs['command'])) progress = true;
             const near = s.nearRepeat.record(parsedArgs['command'], result.text);
-            if (near === 'fail') {
-              stuck = true;
-              stuckWhy = 'the same command kept being rerun in different forms, or kept returning the same output';
-            } else if (near !== 'ok' && verdict !== 'warn') result = { ...result, text: `${result.text}\n${near.warn}` };
+            if (near !== 'ok') {
+              if ('fail' in near) {
+                stuck = true;
+                stuckWhy = near.fail === 'near_repeat'
+                  ? 'the same command kept being rerun in different forms'
+                  : 'shell commands kept returning the same output';
+              } else if (verdict !== 'warn') {
+                result = { ...result, text: `${result.text}\n${near.warn}` };
+              }
+            }
           }
         }
       }
@@ -263,9 +297,89 @@ export async function runTurns(
       s.error = 'no file change and no new command for 8 turns';
       return finish(s, 'stuck');
     }
-    if (overBudget(s, limits)) return finish(s, 'budget_exceeded');
+    if (overBudget(s, limits)) {
+      if (shouldAutoCompact(s, limits, compactions, lastCompactTurn)) {
+        const ok = await compactConversation(s, combined, events);
+        if (signal?.aborted) return finish(s, 'aborted');
+        if (wall.aborted) return finish(s, 'timeout');
+        if (ok) {
+          compactions++;
+          lastCompactTurn = s.turns;
+          continue;
+        }
+      }
+      return finish(s, 'budget_exceeded');
+    }
   }
   return s;
+}
+
+function estimatedTokens(s: Session): number {
+  return Math.ceil(Buffer.byteLength(s.conversation.body()) / ESTIMATE_CHARS_PER_TOKEN);
+}
+
+function shouldAutoCompact(s: Session, limits: Limits, compactions: number, lastCompactTurn: number): boolean {
+  if (compactions >= MAX_COMPACTIONS_PER_RUN) return false;
+  if (s.turns - lastCompactTurn < 2) return false;
+  if (s.conversation.messageCount < MIN_COMPACT_MESSAGES) return false;
+  const threshold = Math.floor(limits.tokenBudget * AUTO_COMPACT_RATIO);
+  return Math.max(s.totals.lastContext, estimatedTokens(s)) >= threshold;
+}
+
+function fallbackSummary(snapshot: readonly string[]): string {
+  const lines: string[] = [];
+  for (const raw of snapshot) {
+    try {
+      const msg = JSON.parse(raw) as { role?: string; content?: unknown; tool_calls?: { function?: { name?: string } }[] };
+      if (msg.role === 'user' && typeof msg.content === 'string') {
+        const trimmed = msg.content.trim().slice(0, 400);
+        if (trimmed !== '') lines.push(`User: ${trimmed}`);
+      } else if (msg.role === 'assistant') {
+        const text = typeof msg.content === 'string' ? msg.content.trim().slice(0, 300) : '';
+        const tools = Array.isArray(msg.tool_calls)
+          ? msg.tool_calls.map((c) => c.function?.name).filter((n): n is string => typeof n === 'string')
+          : [];
+        if (text !== '') lines.push(`Assistant: ${text}`);
+        if (tools.length > 0) lines.push(`Assistant called: ${tools.join(', ')}`);
+      }
+    } catch {
+      // Skip malformed entry in fallback summary.
+    }
+  }
+  return lines.slice(-12).join('\n') || 'Continue with the current task.';
+}
+
+async function compactConversation(s: Session, signal: AbortSignal, events: LoopEvents): Promise<boolean> {
+  const beforeMessages = s.conversation.messageCount;
+  const beforeTokens = Math.max(s.totals.lastContext, estimatedTokens(s));
+  const snapshot = s.conversation.snapshot();
+  let summary = '';
+  s.conversation.addUser(NOTE_COMPACT_PROMPT);
+  try {
+    const turn = await s.conversation.send(signal);
+    if (turn.usage) {
+      s.totals.prompt += turn.usage.promptTokens;
+      s.totals.cached += turn.usage.cachedTokens ?? 0;
+      s.totals.completion += turn.usage.completionTokens;
+    }
+    summary = turn.content.trim();
+  } catch {
+    if (signal.aborted) return false;
+    summary = '';
+  }
+  if (summary === '') summary = fallbackSummary(snapshot);
+  const handoff = `[Auto-compacted conversation summary]\n\n${summary}\n\nContinue with the task from where we left off.`;
+  s.conversation.compact([JSON.stringify({ role: 'user', content: handoff })]);
+  s.totals.lastContext = estimatedTokens(s);
+  s.transcript.write('compact', {
+    turn: s.turns,
+    beforeMessages,
+    beforeTokens,
+    afterTokens: s.totals.lastContext,
+    summaryChars: summary.length,
+  });
+  events.onNote?.(`Auto-compacted conversation (${beforeMessages} messages, ~${beforeTokens} tokens → ~${s.totals.lastContext} tokens).`);
+  return true;
 }
 
 function overBudget(s: Session, limits: Limits): boolean {

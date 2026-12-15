@@ -35,11 +35,11 @@ export { configFor, isLocal, UnsupportedRouteError } from './connection.ts'
 export { ConversationStore } from './store.ts'
 export { TinyLoopHub, type SessionPanelData } from './hub.ts'
 export type { ServerStatus } from './server-status.ts'
-export type { RequestRecord, RunStats } from './stats.ts'
+export { computeWorkHours, DEFAULT_IDLE_GAP_MS, type DayWorkHours, type RequestRecord, type RunStats, type WorkHoursReport } from './stats.ts'
 export type { ChangedFile, WorkdirInfo } from './changes.ts'
 export type { PlanActivity, PlanRunView, PlanStepInfo, PlanStepResult } from './plan-runs.ts'
 export { parseProjects, ProjectError, ProjectStore, type Project, type ProjectFileInfo, type ProjectFolder, type ProjectPatch, type ProjectsState } from './projects.ts'
-export { Desk, type EngineInfo, type FolderInfo, type LiveShell, type PlanCheck, type PlanFile, type RouteInfo, type RouteTest } from './desk.ts'
+export { Desk, type BlockedPolicy, type BlockedPolicyView, type EngineInfo, type FolderInfo, type LiveShell, type PlanCheck, type PlanFile, type RouteInfo, type RouteTest } from './desk.ts'
 
 /** TinyLoop's frozen prefix hash, as the CLI reports it. */
 export const PREFIX_SHA256 = PREFIX.sha256
@@ -87,7 +87,7 @@ export function apply(ctx: Context, config: Config): void {
   const planRuns = new PlanRuns(dataDir)
   const projects = new ProjectStore(dataDir)
   const limits = { maxTurns: config.maxTurns, tokenBudget: config.tokenBudget, wallClockS: config.wallClockS }
-  const desk = new Desk(ctx, limits, ENGINE_VERSION)
+  const desk = new Desk(ctx, limits, ENGINE_VERSION, dataDir)
   const hub = new TinyLoopHub(ctx, runFiles, planRuns, config.statusProvider, projects, desk)
   ctx.provide('tinyloop', hub)
   const engine = createTinyLoopEngine(ctx, {

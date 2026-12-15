@@ -27,6 +27,8 @@ export interface Config {
   rgPath: string;
   requestTimeoutS: number;
   denyExtra: string[];
+  /** Built-in deny-list rule names disabled by the user. */
+  denyDisabled: string[];
   /** External back ends (plan §6.6). `{message_file}` and `{workdir}` are substituted. */
   piCommand: string[];
   dshCommand: string[];
@@ -53,6 +55,7 @@ export const DEFAULT_CONFIG: Config = {
   rgPath: 'rg',
   requestTimeoutS: 600,
   denyExtra: [],
+  denyDisabled: [],
   // Unverified until T0.5 records pi's real non-interactive flags.
   piCommand: ['pi', '--print', '@{message_file}'],
   agentsMd: false,

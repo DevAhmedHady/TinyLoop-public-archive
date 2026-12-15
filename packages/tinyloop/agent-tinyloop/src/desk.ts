@@ -6,11 +6,11 @@
  */
 
 import { spawn } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-llm-pi-ai'
-import { DEFAULT_CONFIG, loadConfig } from 'tinyloop/src/config.ts'
+import { DEFAULT_CONFIG, loadConfig, type Config } from 'tinyloop/src/config.ts'
 import { git } from 'tinyloop/src/executor/git.ts'
 import { DEFAULTS as PLAN_DEFAULTS, loadPlan } from 'tinyloop/src/executor/plan.ts'
 import { prefixFor, TOOL_NAMES, toolsJsonFor } from 'tinyloop/src/prefix.ts'
@@ -71,6 +71,22 @@ export interface RouteTest {
   readonly error: string | null
 }
 
+/** User-saved overrides for blocked shell commands and thinking (`<dataDir>/policy.json`). */
+export interface BlockedPolicy {
+  /** Built-in rule names disabled by the user. */
+  readonly disabled: readonly string[]
+  /** Extra regex or command patterns to block. */
+  readonly extra: readonly string[]
+  /** User-selected thinking toggle, when explicitly set from the UI. */
+  readonly thinking?: 'on' | 'off'
+}
+
+/** Editable view of the blocked-command policy shown in Settings. */
+export interface BlockedPolicyView {
+  readonly builtIn: readonly { readonly name: string; readonly enabled: boolean }[]
+  readonly extra: readonly string[]
+}
+
 /** Engine facts for the Tools, Limits and About pages and the Thinking chip. */
 export interface EngineInfo {
   readonly version: string
@@ -81,6 +97,7 @@ export interface EngineInfo {
   readonly configSource: string
   readonly tools: readonly { readonly name: string; readonly description: string }[]
   readonly blocked: readonly string[]
+  readonly blockedPolicy: BlockedPolicyView
   readonly limits: Limits
   readonly planDefaults: {
     readonly maxTurns: number
@@ -98,12 +115,70 @@ const PLAN_DIRS = ['', 'plans', '.tinyloop/plans', 'AiAgentGuide/TaskPlans']
 /** Desk service, one per plugin. */
 export class Desk {
   private readonly live = new Map<string, { callId: string; text: string; startedAt: number }>()
+  private policyCache: BlockedPolicy | null = null
 
   constructor(
     private readonly ctx: Context,
     private readonly limits: Limits,
     private readonly version: string,
+    private readonly dataDir?: string,
   ) {}
+
+  /**
+   * Read the user-saved blocked-command overrides from `<dataDir>/policy.json`.
+   * @returns disabled built-in rule names and extra blocked patterns.
+   */
+  policy(): BlockedPolicy {
+    if (this.policyCache !== null) return this.policyCache
+    const file = this.dataDir === undefined ? null : join(this.dataDir, 'policy.json')
+    if (file === null || !existsSync(file)) return { disabled: [], extra: [] }
+    try {
+      const raw = JSON.parse(readFileSync(file, 'utf8')) as { disabled?: unknown; extra?: unknown; thinking?: unknown }
+      const disabled = Array.isArray(raw.disabled) ? raw.disabled.filter((item): item is string => typeof item === 'string') : []
+      const extra = Array.isArray(raw.extra) ? raw.extra.filter((item): item is string => typeof item === 'string') : []
+      const thinking = raw.thinking === 'on' || raw.thinking === 'off' ? raw.thinking : undefined
+      this.policyCache = { disabled, extra, ...thinking === undefined ? {} : { thinking } }
+      return this.policyCache
+    } catch {
+      return { disabled: [], extra: [] }
+    }
+  }
+
+  /**
+   * Save user overrides for blocked shell commands (preserving the thinking preference).
+   * @param next - disabled built-in rule names and extra blocked patterns.
+   * @returns the normalized saved policy.
+   */
+  savePolicy(next: BlockedPolicy): BlockedPolicy {
+    const known = new Set(DEFAULT_RULES.map(rule => rule.name))
+    const disabled = [...new Set(next.disabled.filter(name => known.has(name)))]
+    const extra = [...new Set(next.extra.map(pattern => pattern.trim()).filter(pattern => pattern !== ''))]
+    for (const pattern of extra) {
+      try {
+        void new RegExp(pattern, 'i')
+      } catch (error) {
+        throw new Error(`Invalid pattern "${pattern}": ${error instanceof Error ? error.message : String(error)}`, { cause: error })
+      }
+    }
+    const thinking = next.thinking ?? this.policy().thinking
+    const saved: BlockedPolicy = { disabled, extra, ...thinking === undefined ? {} : { thinking } }
+    this.policyCache = saved
+    if (this.dataDir !== undefined) {
+      mkdirSync(this.dataDir, { recursive: true })
+      writeFileSync(join(this.dataDir, 'policy.json'), `${JSON.stringify(saved, null, 2)}\n`, 'utf8')
+    }
+    return saved
+  }
+
+  /**
+   * Save the user's thinking toggle (`on` or `off`) for desktop chats.
+   * @param thinking - desired thinking state.
+   * @returns the updated policy.
+   */
+  saveThinking(thinking: 'on' | 'off'): BlockedPolicy {
+    const current = this.policy()
+    return this.savePolicy({ disabled: current.disabled, extra: current.extra, thinking })
+  }
 
   /** Engine hook: a shell call started. */
   shellStarted(sessionId: string, callId: string): void {
@@ -280,7 +355,7 @@ export class Desk {
    */
   engineInfo(workdir: string | null, local = true): EngineInfo {
     const file = workdir === null ? null : join(workdir, 'tinyloop.config.yaml')
-    let config = { ...DEFAULT_CONFIG }
+    let config: Config = { ...DEFAULT_CONFIG, thinking: 'on' }
     let configSource = 'defaults'
     if (file !== null && existsSync(file)) {
       try {
@@ -295,15 +370,20 @@ export class Desk {
     const tools = (JSON.parse(toolsJsonFor(os, shell)) as { function: { name: string; description: string } }[])
       .map(tool => ({ name: tool.function.name, description: tool.function.description }))
       .filter(tool => (TOOL_NAMES as readonly string[]).includes(tool.name))
+    const saved = this.policy()
+    const disabled = new Set([...config.denyDisabled, ...saved.disabled])
+    const extra = [...new Set([...config.denyExtra, ...saved.extra])]
+    const builtIn = DEFAULT_RULES.map(rule => ({ name: rule.name, enabled: !disabled.has(rule.name) }))
     return {
       version: this.version,
       prefix: prefixFor(shell).sha256,
       shell,
-      thinking: config.thinking,
+      thinking: saved.thinking ?? config.thinking,
       thinkingField: local ? config.thinkingField : 'none',
       configSource,
       tools,
-      blocked: DEFAULT_RULES.map(rule => rule.name),
+      blocked: [...builtIn.filter(rule => rule.enabled).map(rule => rule.name), ...extra],
+      blockedPolicy: { builtIn, extra },
       limits: this.limits,
       planDefaults: {
         maxTurns: PLAN_DEFAULTS.max_turns,

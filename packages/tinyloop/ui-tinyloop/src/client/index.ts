@@ -20,13 +20,11 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { Panels } from './data.ts'
 import { DeskData } from './desk.ts'
 import { registerRedesign } from './redesign.tsx'
-import { openModelsSettings } from './dom.ts'
 import { TinyLoopMark, TinyLoopName } from './Brand.tsx'
 import { HeroHeadline, NoMark, StartersFrame } from './Hero.tsx'
 import { Inspector } from './Inspector.tsx'
 import { PlansPage } from './Plans.tsx'
 import { ProjectsIcon, ProjectsPage, type ProjectsInjected } from './Projects.tsx'
-import { ServerCard } from './ServerCard.tsx'
 import { LocalServers, NinferCardStatus } from './Settings.tsx'
 import { TINYLOOP_TOKENS } from './theme.ts'
 import { ChangesView, HeaderInfo, InspectorButton, RawRequestsView } from './Views.tsx'
@@ -80,11 +78,6 @@ function registerPanels(ctx: Context): void {
   const startChat = (workspaceId: string | undefined, prompt?: string) => {
     ctx.uiWorkspace.startSession(workspaceId as Parameters<typeof ctx.uiWorkspace.startSession>[0], prompt === undefined ? {} : { prompt, whenDraftExists: 'replace' })
   }
-
-  ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
-    name: 'sidebar.footer.action', id: 'tinyloop-server', order: -100,
-    inject: () => ({ panels, openSettings: openModelsSettings }),
-  }, ServerCard))
 
   ctx.slots.inject('main', () => ctx.slots.register({
     name: 'main', key: PLANS_PANEL,

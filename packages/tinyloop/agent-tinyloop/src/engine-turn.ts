@@ -78,7 +78,20 @@ export function createTinyLoopEngine(ctx: Context, options: EngineOptions): Turn
       const workdir = run.agent.session.header.cwd ?? process.cwd()
       const connection = await resolveConnection(ctx, run.selection, workdir)
       const rgPath = await options.rgPath().catch(() => connection.config.rgPath)
-      const config = { ...connection.config, rgPath }
+      const policy = options.desk?.policy()
+      const effort = run.selection.reasoningEffort
+      const thinking = effort !== undefined
+        ? (effort === 'none' ? 'off' : 'on')
+        : (policy?.thinking ?? connection.config.thinking)
+      const config = {
+        ...connection.config,
+        rgPath,
+        thinking,
+        ...policy === undefined ? {} : {
+          denyDisabled: [...new Set([...connection.config.denyDisabled, ...policy.disabled])],
+          denyExtra: [...new Set([...connection.config.denyExtra, ...policy.extra])],
+        },
+      }
       options.onWorkdir?.(run.agent.id, workdir)
       const command = parsePlanCommand(inputText(run.messages))
       if (command !== undefined) return await runPlanTurn(run, command, { ...connection, config }, workdir, options.planRuns)

@@ -152,3 +152,33 @@ test('live shell output reaches onToolOutput while the model still gets the capp
   assert.match(live.map((l) => l.slice(3)).join(''), /live-one\r?\nlive-two/);
   assert.match(seen, /live-one\nlive-two\nexit code 0$/);
 });
+
+test('auto-compacts conversation when context approaches token budget', async () => {
+  const script: ScriptedTurn[] = [
+    { toolCalls: [{ name: 'read', arguments: '{"path":"a.txt"}', id: 'c1' }], usage: { prompt_tokens: 5000, completion_tokens: 50 } },
+    { toolCalls: [{ name: 'read', arguments: '{"path":"b.txt"}', id: 'c2' }], usage: { prompt_tokens: 12000, completion_tokens: 50 } },
+    { toolCalls: [{ name: 'read', arguments: '{"path":"c.txt"}', id: 'c3' }], usage: { prompt_tokens: 21000, completion_tokens: 50 } },
+    // Compaction summary response (triggered at >= 80% of 24000 = 19200 with 7 stored messages)
+    { content: 'Summary: read a.txt, b.txt and c.txt. Ready to finish.', usage: { prompt_tokens: 21500, completion_tokens: 40 } },
+    // Next turn continues cleanly on the compacted conversation
+    { content: 'All files checked.', usage: { prompt_tokens: 1500, completion_tokens: 20 } },
+  ];
+  const srv = await startFakeServer(script);
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'a\n');
+  fs.writeFileSync(path.join(dir, 'b.txt'), 'b\n');
+  fs.writeFileSync(path.join(dir, 'c.txt'), 'c\n');
+  const notes: string[] = [];
+  const s = createSession({ config: testConfig({ baseUrl: srv.url }), workdir: dir, runDir: path.join(dir, '.tinyloop', 'r'), transcriptFile: path.join(dir, '.tinyloop', 'r', 't.jsonl') });
+  await runTurns(s, 'check all files', limits, undefined, { onNote: (n) => notes.push(n) });
+  await srv.close();
+  assert.equal(s.result, 'final');
+  assert.equal(s.finalText, 'All files checked.');
+  assert.equal(notes.length, 1);
+  assert.match(notes[0]!, /Auto-compacted conversation/);
+  // Body index 4 is the post-compaction request: only system + 1 compacted user message.
+  const postCompact = (JSON.parse(srv.bodies[4]!) as { messages: { role: string; content: string }[] }).messages;
+  assert.equal(postCompact.length, 2);
+  assert.match(postCompact[1]!.content, /\[Auto-compacted conversation summary\]/);
+  assert.match(postCompact[1]!.content, /Summary: read a\.txt, b\.txt and c\.txt/);
+});

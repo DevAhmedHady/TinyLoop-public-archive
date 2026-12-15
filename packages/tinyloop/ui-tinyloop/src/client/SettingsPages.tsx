@@ -4,6 +4,7 @@
  * from the app's shortcut catalog; nothing here changes the request bytes.
  */
 
+import { useState } from 'react'
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import { useCell, type Panels } from './data.ts'
@@ -51,6 +52,52 @@ function Rows({ rows }: { rows: readonly (readonly [string, React.ReactNode])[] 
  */
 export function ToolsPage({ desk }: Props) {
   const info = useCell(desk.engine(null))
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const policy = info?.blockedPolicy
+  const disabledNames = policy === undefined ? [] : policy.builtIn.filter(rule => !rule.enabled).map(rule => rule.name)
+  const extraPatterns = policy === undefined ? [] : policy.extra
+  const hasOverrides = disabledNames.length > 0 || extraPatterns.length > 0
+
+  async function save(nextDisabled: readonly string[], nextExtra: readonly string[]): Promise<boolean> {
+    setBusy(true)
+    setError(null)
+    const err = await desk.saveBlockedPolicy(nextDisabled, nextExtra)
+    setBusy(false)
+    if (err !== null) {
+      setError(err)
+      return false
+    }
+    return true
+  }
+
+  function toggleBuiltIn(name: string, enabled: boolean) {
+    const next = enabled
+      ? [...disabledNames, name]
+      : disabledNames.filter(item => item !== name)
+    void save(next, extraPatterns)
+  }
+
+  function addExtra() {
+    const trimmed = draft.trim()
+    if (trimmed === '') return
+    if (extraPatterns.includes(trimmed)) {
+      setDraft('')
+      return
+    }
+    void save(disabledNames, [...extraPatterns, trimmed]).then((ok) => { if (ok) setDraft('') })
+  }
+
+  function removeExtra(pattern: string) {
+    void save(disabledNames, extraPatterns.filter(item => item !== pattern))
+  }
+
+  function resetDefaults() {
+    void save([], [])
+  }
+
   return (
     <Page title="Tools & shell" intro="The model gets six tools. Their definitions are part of the frozen request prefix, so they never change between requests.">
       {info === null ? <p className={css.pageIntro}>Loading…</p> : (
@@ -68,11 +115,66 @@ export function ToolsPage({ desk }: Props) {
             ['Pagers', 'off (git and other pagers print straight to the output)'],
             ['Output', 'the last 200 lines or 8,000 characters; the rest goes to a file in the run folder'],
           ]} />
-          <h3 className={css.groupHead}>BLOCKED COMMANDS</h3>
-          <div className={css.rows}>
-            {info.blocked.map(rule => <div key={rule} className={css.row}><span className={css.rowValue}>{rule}</span></div>)}
+          <div className={css.groupHeadRow}>
+            <h3 className={css.groupHead}>BLOCKED COMMANDS</h3>
+            {hasOverrides && (
+              <button type="button" className={css.linkButton} disabled={busy} onClick={resetDefaults}>Reset defaults</button>
+            )}
           </div>
-          <p className={css.pageIntro}>The harness handles git history and cleanup itself. Settings come from {info.configSource === 'defaults' ? 'the built-in defaults' : info.configSource}; a folder can override them with tinyloop.config.yaml.</p>
+          <div className={css.rows}>
+            {info.blockedPolicy.builtIn.map(rule => (
+              <div key={rule.name} className={css.ruleRow}>
+                <span className={css.ruleName} data-off={rule.enabled ? undefined : 'true'}>{rule.name}</span>
+                <button
+                  type="button"
+                  className={css.ruleToggle}
+                  data-off={rule.enabled ? undefined : 'true'}
+                  disabled={busy}
+                  onClick={() => { toggleBuiltIn(rule.name, rule.enabled) }}
+                >
+                  {rule.enabled ? 'Blocked' : 'Allowed'}
+                </button>
+              </div>
+            ))}
+            {info.blockedPolicy.extra.map(pattern => (
+              <div key={pattern} className={css.ruleRow}>
+                <span className={`${css.ruleName} ${css.mono}`}>
+                  {pattern}
+                  <span className={css.ruleTag}>custom</span>
+                </span>
+                <button
+                  type="button"
+                  className={css.smallButton}
+                  disabled={busy}
+                  onClick={() => { removeExtra(pattern) }}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            <div className={css.ruleAdd}>
+              <input
+                type="text"
+                className={css.ruleInput}
+                value={draft}
+                disabled={busy}
+                placeholder="Add command or regex to block (e.g. \bcurl\b)"
+                onChange={(event) => { setDraft(event.target.value) }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    addExtra()
+                  }
+                }}
+              />
+              <button type="button" className={css.smallButton} disabled={busy || draft.trim() === ''} onClick={addExtra}>Add</button>
+            </div>
+          </div>
+          {error !== null && <p className={css.badText}>{error}</p>}
+          <p className={css.pageIntro}>
+            Destructive and external commands are blocked by default. Toggle built-in rules or add custom patterns above;
+            a folder can also add rules with tinyloop.config.yaml.
+          </p>
         </>
       )}
     </Page>
@@ -94,6 +196,7 @@ export function LimitsPage({ desk }: Props) {
           <Rows rows={[
             ['Model requests', String(info.limits.maxTurns)],
             ['Token budget', `${tokens(info.limits.tokenBudget)} per request (prompt + output)`],
+            ['Auto-compact', 'summarizes older history at 80% of token budget'],
             ['Wall clock', `${Math.round(info.limits.wallClockS / 60)} min`],
             ['Repeats', 'stops after 5 identical calls, or 6 rewordings of one command'],
           ]} />

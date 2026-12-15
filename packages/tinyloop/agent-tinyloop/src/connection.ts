@@ -29,14 +29,22 @@ export interface TurnConnection {
 export class UnsupportedRouteError extends Error {}
 
 /**
- * Whether a base URL points at this machine.
+ * Whether a base URL points at this machine or a local/private network server.
  * @param baseUrl - route base URL.
- * @returns true for loopback hosts.
+ * @returns true for loopback, private LAN IPs, `.local`, and single-label hosts.
  */
 export function isLocal(baseUrl: string): boolean {
   try {
-    const host = new URL(baseUrl).hostname
-    return host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1'
+    const host = new URL(baseUrl).hostname.toLowerCase()
+    if (host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1' || host === '0.0.0.0') return true
+    if (host.endsWith('.local') || !host.includes('.')) return true
+    if (/^10\./u.test(host) || /^192\.168\./u.test(host)) return true
+    const m = /^172\.(\d+)\./u.exec(host)
+    if (m !== null) {
+      const second = Number(m[1])
+      if (second >= 16 && second <= 31) return true
+    }
+    return false
   } catch {
     return false
   }
@@ -45,8 +53,9 @@ export function isLocal(baseUrl: string): boolean {
 /**
  * Build the TinyLoop config for a route. A `tinyloop.config.yaml` in the
  * workspace applies first, exactly as the CLI reads it; the selected route then
- * sets the base URL and model. Remote routes get no thinking field (OpenAI-style
- * servers reject unknown fields); local ones keep the CLI's switch.
+ * sets the base URL and model. Public remote routes (other than NInfer) get no
+ * thinking field (OpenAI-style servers reject unknown fields); local, LAN and
+ * NInfer routes keep the CLI's switch with thinking enabled by default.
  * @param route - connection facts of the selected route.
  * @param model - selected model id.
  * @param workdir - session working directory.
@@ -64,11 +73,13 @@ export function configFor(route: PiAiRouteConnection, model: string, workdir: st
     throw new UnsupportedRouteError(`TinyLoop mode needs a base URL for the route "${route.provider}"; set one in Settings > Models.`)
   }
   const file = join(workdir, 'tinyloop.config.yaml')
+  const hasFile = existsSync(file)
   // A broken file must not silently change the request bytes: it fails the turn like the CLI.
-  const base: Config = existsSync(file) ? loadConfig(file) : { ...DEFAULT_CONFIG }
-  const source = existsSync(file) ? 'tinyloop.config.yaml' : 'defaults'
+  const base: Config = hasFile ? loadConfig(file) : { ...DEFAULT_CONFIG, thinking: 'on' }
+  const source = hasFile ? 'tinyloop.config.yaml' : 'defaults'
   const config: Config = { ...base, baseUrl: route.baseURL, model }
-  if (!isLocal(route.baseURL)) config.thinkingField = 'none'
+  const supportsThinking = isLocal(route.baseURL) || /ninfer/iu.test(route.provider)
+  if (!supportsThinking) config.thinkingField = 'none'
   const headers: Record<string, string> = {}
   for (const [name, value] of Object.entries(route.headers)) {
     // A placeholder bearer (local servers) is replaced by a real key when one resolves.

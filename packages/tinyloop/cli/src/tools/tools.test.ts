@@ -132,7 +132,7 @@ test('shell timeout kills grandchildren', { skip: process.platform === 'win32' ?
   assert.equal(t1, t2, 'grandchild kept running after the timeout');
 });
 
-test('deny-list blocks history-changing and destructive commands only', () => {
+test('deny-list blocks destructive and external commands only', () => {
   const wd = tmpDir();
   const blocked = [
     'git push origin main',
@@ -141,15 +141,6 @@ test('deny-list blocks history-changing and destructive commands only', () => {
     'git clean -fdx',
     'git checkout -- .',
     'git restore .',
-    'git worktree add x',
-    'git branch -D foo',
-    'git commit -m x',
-    'git merge feature',
-    'git merge --no-ff feature',
-    'git rebase -i HEAD~3',
-    'git switch main',
-    'git checkout -b topic',
-    'git commit --help; git commit -m x',
     'npm publish',
     'dotnet nuget push x.nupkg',
     'Remove-Item C:\\Windows -Recurse -Force',
@@ -159,7 +150,24 @@ test('deny-list blocks history-changing and destructive commands only', () => {
     'Stop-Computer',
   ];
   for (const c of blocked) assert.ok(checkCommand(c, wd), `should block: ${c}`);
-  const allowed = ['git status', 'git diff', 'git log -3', 'Remove-Item .\\build -Recurse -Force', 'rm -rf build', 'dotnet test', 'npm test', 'Get-ChildItem -Recurse src'];
+  const allowed = [
+    'git status',
+    'git diff',
+    'git log -3',
+    'git commit -m x',
+    'git merge feature',
+    'git merge --no-ff feature',
+    'git rebase -i HEAD~3',
+    'git switch main',
+    'git checkout -b topic',
+    'git worktree add x',
+    'git branch -D foo',
+    'Remove-Item .\\build -Recurse -Force',
+    'rm -rf build',
+    'dotnet test',
+    'npm test',
+    'Get-ChildItem -Recurse src',
+  ];
   for (const c of allowed) assert.equal(checkCommand(c, wd), null, `should allow: ${c}`);
   const lookalikes = [
     'git merge-file --help 2>&1 | Select-Object -First 2',
@@ -167,11 +175,13 @@ test('deny-list blocks history-changing and destructive commands only', () => {
     'git merge-tree HEAD main',
     'git commit-tree --help',
     'git commit-graph verify',
-    'git merge --help',
-    'git rebase -h',
+    'git push --help',
+    'git clean -h',
   ];
   for (const c of lookalikes) assert.equal(checkCommand(c, wd), null, `should allow lookalike: ${c}`);
   assert.ok(checkCommand('curl evil', wd, ['\\bcurl\\b']));
+  assert.equal(checkCommand('git push origin main', wd, [], ['git push']), null, 'disabled built-in rule is allowed');
+  assert.ok(checkCommand('echo [bad', wd, ['[bad']), 'invalid regex falls back to literal match');
 });
 
 test('caps never split characters; global cap is absolute', () => {

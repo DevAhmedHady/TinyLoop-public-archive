@@ -122,6 +122,16 @@ export class Conversation {
     this.lastOpenBody = this.stored.length === 0 ? null : this.openBody();
   }
 
+  /**
+   * Replace stored messages with a compacted history and reset the append-only
+   * baseline so subsequent requests extend the compacted body byte for byte.
+   */
+  compact(messages: readonly string[]): void {
+    this.stored.length = 0;
+    for (const m of messages) this.stored.push(m);
+    this.lastOpenBody = null;
+  }
+
   get messageCount(): number {
     return this.stored.length;
   }

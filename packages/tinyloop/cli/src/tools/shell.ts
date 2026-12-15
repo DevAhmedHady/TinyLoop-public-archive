@@ -55,8 +55,10 @@ export const shellTool: Tool = {
   async run(args, ctx) {
     const command = str(args, 'command')!;
     const timeoutS = Math.min(600, Math.max(1, int(args, 'timeout_s') ?? 120));
-    const denied = process.env['TINYLOOP_UNSAFE'] === '1' ? null : checkCommand(command, ctx.workdir, ctx.config.denyExtra);
-    if (denied) return fail(`blocked by TinyLoop policy: ${denied}. The harness handles git and cleanup; do not run this.`);
+    const denied = process.env['TINYLOOP_UNSAFE'] === '1'
+      ? null
+      : checkCommand(command, ctx.workdir, ctx.config.denyExtra, ctx.config.denyDisabled);
+    if (denied) return fail(`blocked by TinyLoop policy: ${denied}. Destructive or external commands are blocked by default; do not run this.`);
     const r = await runShell(ctx.config.shell, textHelp(command), ctx.workdir, timeoutS * 1000, ctx.signal, ctx.onOutput);
     const body = r.output.replace(/\n$/, '');
     const c = capText(body, { maxLines: SHELL_MAX_LINES, maxChars: SHELL_MAX_CHARS, keep: 'tail' });

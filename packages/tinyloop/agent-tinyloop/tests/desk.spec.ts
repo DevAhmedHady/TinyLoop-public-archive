@@ -70,8 +70,25 @@ describe('Desk', () => {
   it('reports the engine facts without changing the prefix', () => {
     const info = desk().engineInfo(null)
     expect(info.tools.map(tool => tool.name)).toEqual(['read', 'write', 'edit', 'grep', 'glob', 'shell'])
-    expect(info).toMatchObject({ thinking: 'off', configSource: 'defaults', limits })
+    expect(info).toMatchObject({ thinking: 'on', configSource: 'defaults', limits })
     if (process.platform === 'win32') expect(info.prefix).toBe(PREFIX_SHA256)
     expect(desk().engineInfo(null, false).thinkingField).toBe('none')
+  })
+
+  it('saves and reloads editable blocked-command overrides and thinking toggle', () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'tl-desk-policy-'))
+    const d1 = new Desk({} as Context, limits, '0.1.0', dataDir)
+    d1.savePolicy({ disabled: ['git push'], extra: ['\\bcurl\\b', '  \\bcurl\\b  '] })
+    d1.saveThinking('off')
+    expect(() => d1.savePolicy({ disabled: [], extra: ['[unclosed'] })).toThrow(/Invalid pattern/)
+
+    const d2 = new Desk({} as Context, limits, '0.1.0', dataDir)
+    expect(d2.policy()).toEqual({ disabled: ['git push'], extra: ['\\bcurl\\b'], thinking: 'off' })
+    const info = d2.engineInfo(null)
+    expect(info.thinking).toBe('off')
+    expect(info.blockedPolicy.builtIn.find(r => r.name === 'git push')?.enabled).toBe(false)
+    expect(info.blockedPolicy.extra).toEqual(['\\bcurl\\b'])
+    expect(info.blocked).not.toContain('git push')
+    expect(info.blocked).toContain('\\bcurl\\b')
   })
 })

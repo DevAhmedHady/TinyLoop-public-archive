@@ -11,9 +11,9 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type D
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
-import type { TinyLoopProject, TinyLoopProjectFile, TinyLoopProjectFolder } from '../types.ts'
+import type { TinyLoopProject, TinyLoopProjectFile, TinyLoopProjectFolder, TinyLoopWorkHours } from '../types.ts'
 import { useCell, type Panels } from './data.ts'
-import { tildePath } from './format.ts'
+import { decimalHours, tildePath, workDuration } from './format.ts'
 import css from './tl.module.css'
 
 /** What the page reads of a Workspace row (ctx.workspaces.list). */
@@ -411,6 +411,7 @@ function ProjectDetail({ view, folders, registered, panels, now, openSession, ne
   const [renaming, setRenaming] = useState(false)
   const [instructions, setInstructions] = useState(project.instructions)
   const [files, setFiles] = useState<readonly TinyLoopProjectFile[]>([])
+  const [workHours, setWorkHours] = useState<TinyLoopWorkHours | null>(null)
   const [fileDraft, setFileDraft] = useState('')
   const [folderDraft, setFolderDraft] = useState('')
   const [chatFolder, setChatFolder] = useState('')
@@ -421,11 +422,18 @@ function ProjectDetail({ view, folders, registered, panels, now, openSession, ne
   useEffect(() => { setInstructions(project.instructions) }, [project.instructions])
   useEffect(() => { setName(project.name) }, [project.name])
   const filesKey = `${project.files.join('\n')}|${project.workspaces[0] ?? ''}`
+  const sessionsKey = project.sessionIds.join(',')
+  const revision = useCell(panels.overview)?.revision ?? 0
   useEffect(() => {
     let live = true
     void panels.projectFiles(project.id).then((info) => { if (live) setFiles(info) })
     return () => { live = false }
   }, [panels, project.id, filesKey])
+  useEffect(() => {
+    let live = true
+    void panels.projectWorkHours(project.id).then((report) => { if (live) setWorkHours(report) })
+    return () => { live = false }
+  }, [panels, project.id, sessionsKey, revision])
 
   const save = async (patch: Parameters<Panels['saveProject']>[1]) => {
     const message = await panels.saveProject(project.id, patch)
@@ -534,6 +542,30 @@ function ProjectDetail({ view, folders, registered, panels, now, openSession, ne
                     onClick={(event) => { event.stopPropagation(); void panels.assignChat(chat.id, null).then(report) }}>×</button>
                 </div>
               ))}
+          </Card>
+
+          <Card
+            title="Working hours"
+            extra={workHours !== null && workHours.days.length > 0
+              ? <span className={`${css.dim} ${css.mono}`}>{workDuration(workHours.totalMs)} ({decimalHours(workHours.totalMs)})</span>
+              : undefined}
+          >
+            {workHours === null || workHours.days.length === 0
+              ? <div className={css.note} style={{ padding: '6px 0' }}>No recorded activity yet. Active time per day appears after chats run in this project.</div>
+              : (
+                <>
+                  {workHours.days.map(day => (
+                    <div key={day.date} className={css.row}>
+                      <span className={`${css.mono} ${css.grow}`}>{day.date}</span>
+                      <span className={css.dim}>{day.sessions} {day.sessions === 1 ? 'chat' : 'chats'}</span>
+                      <span className={css.mono} title={decimalHours(day.activeMs)}>{workDuration(day.activeMs)}</span>
+                    </div>
+                  ))}
+                  <div className={css.note} style={{ marginTop: 6 }}>
+                    Active development time per day (idle gaps over {workHours.idleGapMinutes} min excluded; overlapping chats merged).
+                  </div>
+                </>
+              )}
           </Card>
 
           <Card title="Folders on disk" extra={<span className={css.dim}>chats can run in any of them</span>}>

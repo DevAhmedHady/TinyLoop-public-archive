@@ -298,21 +298,35 @@ export function ShellToolRow(props: ToolProps) {
 // ---- Composer ----
 
 /**
- * "Thinking off/on" for TinyLoop chats, from the folder's tinyloop.config.yaml (or the default).
+ * Clickable "Thinking on/off" toggle for TinyLoop chats.
  * @param props - session and Host calls.
- * @returns the chip, or nothing for other chats.
+ * @returns the toggle button, or nothing for other chats.
  */
 export function ThinkingChip({ panels, desk, sessionId }: InjectFace<ChatInjected>) {
   const { data } = useSessionData(panels, sessionId)
-  const server = useCell(panels.overview)?.server ?? null
+  const [busy, setBusy] = useState(false)
   const workdir = data?.workdir?.workdir ?? null
-  const info = useCell(desk.engine(workdir, server === null ? true : /127\.0\.0\.1|localhost/u.test(server.baseUrl)))
+  const info = useCell(desk.engine(workdir, true))
   if (data !== null && !data.engine) return null
   if (info === null) return null
-  const title = info.thinkingField === 'none'
-    ? 'This server gets no thinking switch.'
-    : `Set thinking: ${info.thinking === 'on' ? 'off' : 'on'} in ${info.configSource === 'defaults' ? 'tinyloop.config.yaml in the folder' : info.configSource} to change it.`
-  return <span className={css.chip} title={title}>Thinking {info.thinkingField === 'none' ? 'n/a' : info.thinking}</span>
+  const on = info.thinking === 'on'
+  const next: 'on' | 'off' = on ? 'off' : 'on'
+  const title = `Click to turn thinking ${next} for TinyLoop chats.`
+  return (
+    <button
+      type="button"
+      className={css.chip}
+      aria-pressed={on}
+      disabled={busy}
+      title={title}
+      onClick={() => {
+        setBusy(true)
+        void desk.saveThinking(next).finally(() => { setBusy(false) })
+      }}
+    >
+      Thinking {info.thinking}
+    </button>
+  )
 }
 
 /**

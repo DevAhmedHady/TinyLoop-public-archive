@@ -1,6 +1,6 @@
 {
   "name": "tinyloop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "TinyLoop — lean local coding-agent harness for the NInfer server. Plan: AiAgentGuide/LeanHarnessPlan.md. The desktop app (packages/tinyloop/agent-tinyloop) runs this engine from source.",
   "license": "MIT",

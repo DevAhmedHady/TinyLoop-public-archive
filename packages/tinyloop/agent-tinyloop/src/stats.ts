@@ -49,6 +49,29 @@ export interface RunStats {
   readonly maxTurns: number
 }
 
+/** One local calendar day of active working time. */
+export interface DayWorkHours {
+  /** Local calendar date (`YYYY-MM-DD`). */
+  readonly date: string
+  /** Active working time in milliseconds (idle gaps excluded, overlapping sessions merged). */
+  readonly activeMs: number
+  /** Number of sessions with activity on this day. */
+  readonly sessions: number
+}
+
+/** Per-day active working hours report for a session or project. */
+export interface WorkHoursReport {
+  /** Total active working time in milliseconds across all days. */
+  readonly totalMs: number
+  /** Idle gap threshold in minutes used to split active blocks. */
+  readonly idleGapMinutes: number
+  /** Per-day breakdown, newest day first. */
+  readonly days: readonly DayWorkHours[]
+}
+
+/** Default idle gap (15 min): gaps longer than this do not count as active working time. */
+export const DEFAULT_IDLE_GAP_MS = 15 * 60 * 1000
+
 const BODY_KEEP = 200
 
 interface Line { type?: string; [key: string]: unknown }
@@ -177,6 +200,41 @@ export class RunFiles {
     return existsSync(file) ? readFileSync(file, 'utf8') : undefined
   }
 
+  /**
+   * Per-day active working hours across one or more sessions, derived from
+   * their transcript timestamps with idle-gap splitting and interval union.
+   * @param sessionIds - session ids to include.
+   * @param idleGapMs - gaps longer than this start a new active block.
+   * @returns per-day working hours report, newest day first.
+   */
+  workHours(sessionIds: readonly string[], idleGapMs = DEFAULT_IDLE_GAP_MS): WorkHoursReport {
+    const bySession = new Map<string, number[]>()
+    for (const id of sessionIds) {
+      let file: string
+      try {
+        file = join(this.dir(id), 'transcript.jsonl')
+      } catch {
+        continue
+      }
+      if (!existsSync(file)) continue
+      const times: number[] = []
+      for (const raw of readFileSync(file, 'utf8').split('\n')) {
+        if (raw.trim() === '') continue
+        try {
+          const line = JSON.parse(raw) as { time?: unknown }
+          if (typeof line.time === 'string') {
+            const ms = Date.parse(line.time)
+            if (Number.isFinite(ms)) times.push(ms)
+          }
+        } catch {
+          // Ignore partial or malformed transcript lines.
+        }
+      }
+      if (times.length > 0) bySession.set(id, times)
+    }
+    return computeWorkHours(bySession, idleGapMs)
+  }
+
   private bodyNames(sessionId: string): string[] {
     const dir = join(this.dir(sessionId), 'requests')
     return existsSync(dir) ? readdirSync(dir).filter(f => /^\d{5}\.json$/u.test(f)).sort() : []
@@ -185,4 +243,99 @@ export class RunFiles {
 
 function bodyName(seq: number): string {
   return `${String(seq).padStart(5, '0')}.json`
+}
+
+function localDateKey(ms: number): string {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function nextLocalMidnight(ms: number): number {
+  const d = new Date(ms)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()
+}
+
+/**
+ * Compute per-day active working hours from session event timestamps.
+ * Consecutive events within `idleGapMs` form an active interval; intervals
+ * across sessions are merged (interval union) so concurrent chats are never
+ * double-counted, then split at local midnight boundaries.
+ * @param bySession - map of session id to event timestamps in epoch ms.
+ * @param idleGapMs - idle threshold in ms (default 15 minutes).
+ * @returns total and per-day active working time, newest day first.
+ */
+export function computeWorkHours(
+  bySession: ReadonlyMap<string, readonly number[]>,
+  idleGapMs = DEFAULT_IDLE_GAP_MS,
+): WorkHoursReport {
+  const intervals: [number, number][] = []
+  const sessionsByDay = new Map<string, Set<string>>()
+
+  const noteDay = (day: string, sessionId: string): void => {
+    let set = sessionsByDay.get(day)
+    if (set === undefined) {
+      set = new Set<string>()
+      sessionsByDay.set(day, set)
+    }
+    set.add(sessionId)
+  }
+
+  for (const [sessionId, rawTimes] of bySession) {
+    if (rawTimes.length === 0) continue
+    const sorted = [...rawTimes].filter(Number.isFinite).sort((a, b) => a - b)
+    if (sorted.length === 0) continue
+    const [first, ...rest] = sorted
+    if (first === undefined) continue
+    let start = first
+    let end = first
+    noteDay(localDateKey(start), sessionId)
+    for (const t of rest) {
+      noteDay(localDateKey(t), sessionId)
+      if (t - end <= idleGapMs) {
+        end = t
+      } else {
+        intervals.push([start, end])
+        start = t
+        end = t
+      }
+    }
+    intervals.push([start, end])
+  }
+
+  intervals.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const merged: [number, number][] = []
+  for (const [start, end] of intervals) {
+    const prev = merged.at(-1)
+    if (prev !== undefined && start <= prev[1]) {
+      if (end > prev[1]) prev[1] = end
+    } else {
+      merged.push([start, end])
+    }
+  }
+
+  const msByDay = new Map<string, number>()
+  for (const [start, end] of merged) {
+    let cursor = start
+    while (cursor < end) {
+      const day = localDateKey(cursor)
+      const boundary = Math.min(end, nextLocalMidnight(cursor))
+      msByDay.set(day, (msByDay.get(day) ?? 0) + (boundary - cursor))
+      cursor = boundary
+    }
+    if (start === end) {
+      const day = localDateKey(start)
+      if (!msByDay.has(day)) msByDay.set(day, 0)
+    }
+  }
+
+  const allDays = new Set<string>([...msByDay.keys(), ...sessionsByDay.keys()])
+  const days: DayWorkHours[] = [...allDays]
+    .sort((a, b) => b.localeCompare(a))
+    .map(date => ({
+      date,
+      activeMs: msByDay.get(date) ?? 0,
+      sessions: sessionsByDay.get(date)?.size ?? 0,
+    }))
+  const totalMs = days.reduce((sum, day) => sum + day.activeMs, 0)
+  return { totalMs, idleGapMinutes: Math.round(idleGapMs / 60_000), days }
 }

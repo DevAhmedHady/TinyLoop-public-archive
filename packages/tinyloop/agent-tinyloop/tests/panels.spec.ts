@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PlanRuns } from '../src/plan-runs.ts'
 import { parseMetrics, ServerProbe, serverRoot } from '../src/server-status.ts'
-import { RunFiles } from '../src/stats.ts'
+import { computeWorkHours, RunFiles } from '../src/stats.ts'
 
 const line = (value: unknown): string => `${JSON.stringify(value)}\n`
 
@@ -41,6 +41,36 @@ describe('RunFiles', () => {
     expect(live.requests).toBe(3)
     expect(live.context).toEqual({ prompt: 1000, cached: 851, fresh: 149, output: 101 })
     expect(live.lastDecodeTokS).toBe(100)
+  })
+
+  it('calculates per-day working hours with idle-gap splitting, midnight splits, and overlap merging', () => {
+    const t = (y: number, m: number, d: number, hh: number, mm: number): number => new Date(y, m - 1, d, hh, mm, 0, 0).getTime()
+    // Session 1 on 2026-12-14: 09:00..09:30 (30 min), idle gap (09:30..11:00 = 90 min > 15 min), 11:00..11:20 (20 min).
+    // Session 2 overlaps Session 1 on 2026-12-14 (09:15..09:45 adds 15 min)
+    // and crosses midnight 23:50..00:10 (+10 min on Dec 14, +10 min on Dec 15).
+    const report = computeWorkHours(new Map([
+      ['s1', [t(2026, 12, 14, 9, 0), t(2026, 12, 14, 9, 10), t(2026, 12, 14, 9, 20), t(2026, 12, 14, 9, 30), t(2026, 12, 14, 11, 0), t(2026, 12, 14, 11, 10), t(2026, 12, 14, 11, 20)]],
+      ['s2', [t(2026, 12, 14, 9, 15), t(2026, 12, 14, 9, 30), t(2026, 12, 14, 9, 45), t(2026, 12, 14, 23, 50), t(2026, 12, 15, 0, 0), t(2026, 12, 15, 0, 10)]],
+    ]))
+    expect(report.idleGapMinutes).toBe(15)
+    // Dec 15: 10 min; Dec 14: 45 min (09:00..09:45) + 20 min (11:00..11:20) + 10 min (23:50..00:00) = 75 min.
+    expect(report.days).toEqual([
+      { date: '2026-12-15', activeMs: 10 * 60_000, sessions: 1 },
+      { date: '2026-12-14', activeMs: 75 * 60_000, sessions: 2 },
+    ])
+    expect(report.totalMs).toBe(85 * 60_000)
+
+    // File-backed RunFiles.workHours reads timestamps from transcript.jsonl.
+    const runs = mkdtempSync(join(tmpdir(), 'tl-workhours-'))
+    const files = new RunFiles(runs, 40)
+    mkdirSync(files.dir('s1'), { recursive: true })
+    writeFileSync(join(files.dir('s1'), 'transcript.jsonl'), [
+      line({ type: 'request', time: new Date(t(2026, 12, 14, 14, 0)).toISOString() }),
+      line({ type: 'end', time: new Date(t(2026, 12, 14, 14, 10)).toISOString() }),
+    ].join(''))
+    const fromDisk = files.workHours(['s1', 'missing'])
+    expect(fromDisk.totalMs).toBe(10 * 60_000)
+    expect(fromDisk.days).toEqual([{ date: '2026-12-14', activeMs: 10 * 60_000, sessions: 1 }])
   })
 })
 

@@ -60,10 +60,12 @@ export class ProgressGuard {
   }
 }
 
-/** Near-duplicate shell commands since the last file change: warn, then stop as stuck. */
+/** Near-duplicate shell commands within a recent window: warn, then stop as stuck. */
 export const NEAR_REPEAT_WARN = 4;
 export const NEAR_REPEAT_FAIL = 6;
-/** Consecutive shell calls with the very same output since the last file change. */
+/** Number of recent shell calls considered by the near-repeat guard. */
+export const NEAR_REPEAT_WINDOW = 8;
+/** Consecutive shell calls with the very same non-empty output since the last file change. */
 export const SAME_OUTPUT_WARN = 4;
 export const SAME_OUTPUT_FAIL = 8;
 
@@ -75,21 +77,21 @@ export const SAME_OUTPUT_WARNING =
 /** Trailing pipeline stages that only filter or format what the command printed. */
 const FILTER = /^(select-object|select|sort-object|sort|out-string|out-host|out-null|out-file|format-list|format-table|fl|ft|foreach-object|%|where-object|\?|convertto-json|tee-object|get-member|measure-object|head|tail|less|more|cat|grep|findstr|sls|select-string|tr|cut|wc|ft)\b/i;
 
-/**
- * The part of a shell command that decides its result: the first statement,
- * without a `$x =` assignment, a `cmd /c` wrapper, quotes, redirections or
- * trailing filter stages, in lower case with single spaces.
- * @param command - the command as the model wrote it.
- * @returns the core command.
- */
-export function coreCommand(command: string): string {
-  const statements = command.split(/;|&&|\|\||\r?\n/).map((part) => part.trim()).filter((part) => part !== '');
-  let first = statements[0] ?? '';
-  first = first.replace(/^\$[\w:]+\s*=\s*/, '').replace(/^\(\s*/, '');
-  const unwrapped = /^(?:cmd(?:\.exe)?\s+\/[ck]|(?:powershell|pwsh)(?:\.exe)?\s+(?:-\w+\s+)*-c(?:ommand)?)\s+(.*)$/i.exec(first);
-  if (unwrapped) first = unwrapped[1]!;
-  first = first.replace(/["'`]/g, '');
-  const stages = first.split('|').map((stage) => stage.trim());
+/** Trailing statements that only print a captured variable or exit status. */
+const TRAILING_DISPLAY = /^(?:write-host|write-output|echo|printf)\b|^\$[\w:]+$/i;
+/** Trailing statements that read back a file written by the preceding statement. */
+const TRAILING_READBACK = /^(?:get-content|gc|type|cat)\b/i;
+/** Signals that a statement redirected or wrote its output to a file. */
+const FILE_WRITE = /\b(?:out-file|tee-object|set-content)\b|(?<![0-9&])>(?!&)/i;
+/** Silent exit-0 shell output when a command succeeds with nothing printed. */
+const SILENT_SUCCESS = '(no output)\nexit code 0';
+
+function normalizeStatement(statement: string): string {
+  let s = statement.replace(/^\$[\w:]+\s*=\s*/, '').replace(/^\(\s*/, '');
+  const unwrapped = /^(?:cmd(?:\.exe)?\s+\/[ck]|(?:powershell|pwsh)(?:\.exe)?\s+(?:-\w+\s+)*-c(?:ommand)?)\s+(.*)$/i.exec(s);
+  if (unwrapped) s = unwrapped[1]!;
+  s = s.replace(/["'`]/g, '');
+  const stages = s.split('|').map((stage) => stage.trim());
   while (stages.length > 1 && FILTER.test(stages[stages.length - 1]!)) stages.pop();
   return stages
     .join(' | ')
@@ -100,23 +102,63 @@ export function coreCommand(command: string): string {
     .toLowerCase();
 }
 
+/**
+ * The parts of a shell command that decide its result: each statement without
+ * `$x =` assignments, `cmd /c` wrappers, quotes, redirections, trailing filter
+ * stages, or trailing diagnostic/readback statements, in lower case with single
+ * spaces.
+ * @param command - the command as the model wrote it.
+ * @returns the core command.
+ */
+export function coreCommand(command: string): string {
+  const pairs = command
+    .split(/;|&&|\|\||\r?\n/)
+    .map((part) => {
+      const raw = part.trim();
+      return { raw, norm: normalizeStatement(raw) };
+    })
+    .filter((pair) => pair.norm !== '');
+  while (pairs.length > 1) {
+    const last = pairs[pairs.length - 1]!.norm;
+    const prevRaw = pairs[pairs.length - 2]!.raw;
+    if (TRAILING_DISPLAY.test(last) || (TRAILING_READBACK.test(last) && FILE_WRITE.test(prevRaw))) {
+      pairs.pop();
+      continue;
+    }
+    break;
+  }
+  return pairs.map((pair) => pair.norm).join('; ');
+}
+
+export type NearRepeatVerdict = 'ok' | { warn: string } | { fail: 'near_repeat' | 'same_output' };
+
 /** Catches a model that keeps rerunning one command in new forms, or keeps getting one result. */
 export class NearRepeatGuard {
-  private readonly counts = new Map<string, number>();
+  private readonly recent: string[] = [];
   private lastOutput: string | null = null;
   private sameOutput = 0;
 
   /**
    * Record one shell call and its result text.
-   * @returns 'ok', or the warning to add to the result, or 'fail' (stop as stuck).
+   * @returns 'ok', a warning to add to the result, or a fail reason (stop as stuck).
    */
-  record(command: string, output: string): 'ok' | 'fail' | { warn: string } {
+  record(command: string, output: string): NearRepeatVerdict {
     const core = coreCommand(command);
-    const count = (this.counts.get(core) ?? 0) + 1;
-    this.counts.set(core, count);
-    this.sameOutput = output === this.lastOutput ? this.sameOutput + 1 : 1;
-    this.lastOutput = output;
-    if (count >= NEAR_REPEAT_FAIL || this.sameOutput >= SAME_OUTPUT_FAIL) return 'fail';
+    this.recent.push(core);
+    if (this.recent.length > NEAR_REPEAT_WINDOW) this.recent.shift();
+    let count = 0;
+    for (const entry of this.recent) if (entry === core) count++;
+
+    if (output === SILENT_SUCCESS) {
+      this.lastOutput = null;
+      this.sameOutput = 0;
+    } else {
+      this.sameOutput = output === this.lastOutput ? this.sameOutput + 1 : 1;
+      this.lastOutput = output;
+    }
+
+    if (count >= NEAR_REPEAT_FAIL) return { fail: 'near_repeat' };
+    if (this.sameOutput >= SAME_OUTPUT_FAIL) return { fail: 'same_output' };
     if (count === NEAR_REPEAT_WARN) return { warn: NEAR_REPEAT_WARNING };
     if (this.sameOutput === SAME_OUTPUT_WARN) return { warn: SAME_OUTPUT_WARNING };
     return 'ok';
@@ -124,7 +166,7 @@ export class NearRepeatGuard {
 
   /** A file changed: earlier results may differ now. */
   reset(): void {
-    this.counts.clear();
+    this.recent.length = 0;
     this.lastOutput = null;
     this.sameOutput = 0;
   }

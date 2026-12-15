@@ -4,7 +4,7 @@ import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { useCell, useSessionData, type Panels } from './data.ts'
 import { selectViewTab } from './dom.ts'
-import { gib, percent, tokens } from './format.ts'
+import { decimalHours, gib, percent, tokens, workDuration } from './format.ts'
 import { serverName, tierShare } from './ServerCard.tsx'
 import css from './tl.module.css'
 
@@ -92,6 +92,26 @@ export function Inspector({ sessionId, panels }: Props) {
             : `Prefix changed: ${stats.prefixStableRequests} of ${stats.requests} requests kept it`}
           {last?.totalMs != null ? ` · last request ${(last.totalMs / 1000).toFixed(1)} s` : ''}
         </div>
+      )}
+
+      {data !== null && data.workHours.days.length > 0 && (
+        <>
+          <div className={css.section}>Working hours</div>
+          <div className={css.panel}>
+            <div className={css.kv}>
+              <span>Total</span>
+              <span className={css.mono} title={decimalHours(data.workHours.totalMs)}>
+                {workDuration(data.workHours.totalMs)} ({decimalHours(data.workHours.totalMs)})
+              </span>
+            </div>
+            {data.workHours.days.map(day => (
+              <div key={day.date} className={css.kv}>
+                <span className={css.mono}>{day.date}</span>
+                <span className={css.mono} title={decimalHours(day.activeMs)}>{workDuration(day.activeMs)}</span>
+              </div>
+            ))}
+          </div>
+        </>
       )}
 
       <div className={css.section}>Changed files</div>

@@ -1,7 +1,7 @@
 /**
- * Shell deny-list (plan §6.5, TaskPlans/M4.md T4.4). The harness owns git
- * history and the run branch; the model must not push, discard work or delete
- * outside the working directory.
+ * Shell deny-list (plan §6.5, TaskPlans/M4.md T4.4). Blocks destructive,
+ * external-publish, or out-of-workspace commands by default while allowing
+ * normal local git workflows (commit, merge, rebase, switch, branch, worktree).
  */
 import path from 'node:path';
 import { isInside } from './paths.js';
@@ -45,9 +45,6 @@ export const DEFAULT_RULES: DenyRule[] = [
   git('git clean', String.raw`clean${END}`),
   git('git checkout -- .', String.raw`checkout\s+(?:\S+\s+)?--\s+\.`),
   git('git restore .', String.raw`restore\s+(?:--\S+\s+)*\.(?:\s|$)`),
-  git('git worktree', String.raw`worktree${END}`),
-  git('git branch -D', String.raw`branch\s+(?:-\S+\s+)*-D\b`, ''),
-  git('git commit / rebase / merge / switch', String.raw`(?:(?:commit|rebase|merge|switch)${END}|checkout\s+-b\b)`),
   re('package publish', /\b(npm|pnpm|yarn)\s+publish\b|\bdotnet\s+nuget\s+push\b|\bnuget(\.exe)?\s+push\b/i),
   re('machine control', /\b(Format-Volume|Stop-Computer|Restart-Computer|shutdown(\.exe)?)\b/i),
   {
@@ -62,8 +59,25 @@ export const DEFAULT_RULES: DenyRule[] = [
   },
 ];
 
-export function checkCommand(command: string, workdir: string, extra: string[] = []): string | null {
-  for (const rule of DEFAULT_RULES) if (rule.test(command, workdir)) return rule.name;
-  for (const pattern of extra) if (new RegExp(pattern, 'i').test(command)) return pattern;
+export function checkCommand(
+  command: string,
+  workdir: string,
+  extra: readonly string[] = [],
+  disabled: readonly string[] = [],
+): string | null {
+  const skip = disabled.length === 0 ? null : new Set(disabled);
+  for (const rule of DEFAULT_RULES) {
+    if (skip?.has(rule.name)) continue;
+    if (rule.test(command, workdir)) return rule.name;
+  }
+  for (const pattern of extra) {
+    if (pattern.trim() === '') continue;
+    try {
+      if (new RegExp(pattern, 'i').test(command)) return pattern;
+    } catch {
+      // Invalid regex syntax: fall back to case-insensitive literal match so a typo cannot crash shell execution.
+      if (command.toLowerCase().includes(pattern.toLowerCase())) return pattern;
+    }
+  }
   return null;
 }

@@ -116,6 +116,44 @@ export class DeskData {
     }
     return cell
   }
+
+  /**
+   * Save user overrides for blocked shell commands and refresh cached engine info.
+   * @param disabled - built-in rule names disabled by the user.
+   * @param extra - extra regex or command patterns to block.
+   * @returns an error message, or null on success.
+   */
+  async saveBlockedPolicy(disabled: readonly string[], extra: readonly string[]): Promise<string | null> {
+    const { value, error } = await this.call(() => this.ctx.remote.tinyloopPanels.saveBlockedPolicy([...disabled], [...extra]))
+    if (error !== undefined) return error
+    if (value !== undefined) {
+      for (const [key, cell] of this.engineCache) {
+        if (key === '|true') cell.set(value)
+        else {
+          const prev = cell.get()
+          if (prev !== null) cell.set({ ...prev, blocked: value.blocked, blockedPolicy: value.blockedPolicy })
+        }
+      }
+    }
+    return null
+  }
+
+  /**
+   * Save the user's thinking toggle (`on` or `off`) and refresh cached engine info.
+   * @param thinking - desired thinking state.
+   * @returns an error message, or null on success.
+   */
+  async saveThinking(thinking: 'on' | 'off'): Promise<string | null> {
+    const { value, error } = await this.call(() => this.ctx.remote.tinyloopPanels.saveThinking(thinking))
+    if (error !== undefined) return error
+    if (value !== undefined) {
+      for (const [, cell] of this.engineCache) {
+        const prev = cell.get()
+        if (prev !== null) cell.set({ ...prev, thinking: value.thinking })
+      }
+    }
+    return null
+  }
 }
 
 /**

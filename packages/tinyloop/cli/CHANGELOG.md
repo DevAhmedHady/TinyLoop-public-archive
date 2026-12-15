@@ -1,6 +1,13 @@
 # Changelog — TinyLoop
 
-## Unreleased
+## 0.2.0 — 2026-12-15
+
+- **Loop guard fixes:** `coreCommand` preserves distinct multi-statement commands, `NearRepeatGuard` uses an 8-call sliding window, silent exit-0 successes no longer false-trigger `same_output`, and stop messages distinguish near-repeat vs same-output stops.
+- **Editable blocked commands:** Allowed local git workflows (`commit`, `rebase`, `merge`, `switch`, `checkout -b`, `worktree`, `branch -D`) by default, and made **Settings → Tools & shell → BLOCKED COMMANDS** editable (toggle built-in rules, add/remove custom patterns, reset defaults, persisted to `<dataDir>/policy.json`).
+- **Thinking toggle & defaults:** Enabled thinking by default for local, LAN, and NInfer routes, and made the composer **Thinking on/off** chip a clickable persisted toggle.
+- **Auto-compact:** Automatically summarizes and compacts conversation history at 80% of `tokenBudget` while preserving the frozen system/tools prefix.
+- **Per-day working hours:** Calculates active development hours per calendar day (15-minute idle cutoff, overlapping chats merged, midnight-split) on both the **Projects** screen and the **Session Inspector**.
+- **Sidebar cleanup:** Removed the offline NInfer status card from the sidebar footer.
 
 - **Shell on Windows, Linux and macOS:** `shell: auto` (the default) picks Windows PowerShell on Windows, bash on Linux and macOS, and POSIX `sh` where bash is missing; `sh` is a new setting, and `powershell` outside Windows runs `pwsh`. On Windows, `bash` means Git Bash, found next to git, never the WSL launcher in System32. The prompt names the OS and shell in use: each (OS, shell) pair has its own fixed prefix, and Windows PowerShell keeps the original bytes (`PROMPT.md` lists every hash). Output is decoded with one UTF-8 decoder per stream (a character split across two chunks no longer turns into two `�`), ANSI colors are removed, a progress line redrawn with `\r` keeps only its last state, children get `NO_COLOR=1` and, on Linux and macOS without a UTF-8 locale, a UTF-8 `LC_CTYPE`. File tools accept `src\app.ts` on Linux and macOS, and `/c/repo/x` or `/mnt/c/repo/x` on Windows.
 

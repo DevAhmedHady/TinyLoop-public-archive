@@ -97,6 +97,20 @@ export interface TinyLoopWorkdir {
   readonly isRepo: boolean
 }
 
+/** One local calendar day of active working time. */
+export interface TinyLoopDayWorkHours {
+  readonly date: string
+  readonly activeMs: number
+  readonly sessions: number
+}
+
+/** Per-day active working hours report for a session or project. */
+export interface TinyLoopWorkHours {
+  readonly totalMs: number
+  readonly idleGapMinutes: number
+  readonly days: readonly TinyLoopDayWorkHours[]
+}
+
 /** Panel data of one session. */
 export interface TinyLoopSession {
   readonly sessionId: string
@@ -104,6 +118,7 @@ export interface TinyLoopSession {
   readonly engine: boolean
   readonly workdir: TinyLoopWorkdir | null
   readonly stats: TinyLoopRunStats
+  readonly workHours: TinyLoopWorkHours
   readonly changes: readonly TinyLoopChangedFile[]
   readonly revision: number
 }
@@ -273,6 +288,12 @@ export interface TinyLoopRouteTest {
   readonly error: string | null
 }
 
+/** Editable view of the blocked-command policy shown in Settings. */
+export interface TinyLoopBlockedPolicy {
+  readonly builtIn: readonly { readonly name: string; readonly enabled: boolean }[]
+  readonly extra: readonly string[]
+}
+
 /** Engine facts for the Settings pages and the Thinking chip. */
 export interface TinyLoopEngineInfo {
   readonly version: string
@@ -283,6 +304,7 @@ export interface TinyLoopEngineInfo {
   readonly configSource: string
   readonly tools: readonly { readonly name: string; readonly description: string }[]
   readonly blocked: readonly string[]
+  readonly blockedPolicy: TinyLoopBlockedPolicy
   readonly limits: { readonly maxTurns: number; readonly tokenBudget: number; readonly wallClockS: number }
   readonly planDefaults: {
     readonly maxTurns: number

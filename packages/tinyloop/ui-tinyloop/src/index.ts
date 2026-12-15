@@ -13,7 +13,7 @@ import type {} from '@deepseek-ai/dsh-agent-tinyloop'
 import type {} from '@deepseek-ai/dsh-api-remote-access'
 import type {
   TinyLoopLocalServer, TinyLoopOverview, TinyLoopProjectFile, TinyLoopProjectFolder, TinyLoopProjectPatch, TinyLoopProjects,
-  TinyLoopProject, TinyLoopRequest, TinyLoopServerStatus, TinyLoopSession,
+  TinyLoopProject, TinyLoopRequest, TinyLoopServerStatus, TinyLoopSession, TinyLoopWorkHours,
   TinyLoopEngineInfo, TinyLoopFolderInfo, TinyLoopLiveShell, TinyLoopPlanCheck, TinyLoopPlanFile, TinyLoopRouteInfo, TinyLoopRouteTest,
 } from './types.ts'
 
@@ -225,6 +225,16 @@ export class TinyLoopPanelsService extends TypertRemoteService {
   }
 
   /**
+   * Per-day active working hours across all sessions in a project.
+   * @param id - project id.
+   * @returns working hours report, newest day first.
+   */
+  @Remote
+  async projectWorkHours(id: string): Promise<TinyLoopWorkHours> {
+    return this.guard(() => Promise.resolve(this.ctx.tinyloop.projectWorkHours(id)))
+  }
+
+  /**
    * Add a sidebar folder.
    * @param name - folder name.
    * @returns the new folder.
@@ -353,6 +363,33 @@ export class TinyLoopPanelsService extends TypertRemoteService {
   @Remote
   async engineInfo(workdir: string | null, local: boolean): Promise<TinyLoopEngineInfo> {
     return this.guard(() => Promise.resolve(this.ctx.tinyloop.desk.engineInfo(workdir, local)))
+  }
+
+  /**
+   * Save user overrides for blocked shell commands and return updated engine facts.
+   * @param disabled - built-in rule names disabled by the user.
+   * @param extra - extra regex or command patterns to block.
+   * @returns refreshed engine facts.
+   */
+  @Remote
+  async saveBlockedPolicy(disabled: string[], extra: string[]): Promise<TinyLoopEngineInfo> {
+    return this.guard(() => {
+      this.ctx.tinyloop.desk.savePolicy({ disabled, extra })
+      return Promise.resolve(this.ctx.tinyloop.desk.engineInfo(null, true))
+    })
+  }
+
+  /**
+   * Toggle thinking (`on` or `off`) for TinyLoop chats and return updated engine facts.
+   * @param thinking - desired thinking state.
+   * @returns refreshed engine facts.
+   */
+  @Remote
+  async saveThinking(thinking: 'on' | 'off'): Promise<TinyLoopEngineInfo> {
+    return this.guard(() => {
+      this.ctx.tinyloop.desk.saveThinking(thinking)
+      return Promise.resolve(this.ctx.tinyloop.desk.engineInfo(null, true))
+    })
   }
 
   private async guard<T>(work: () => Promise<T>): Promise<T> {

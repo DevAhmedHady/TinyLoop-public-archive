@@ -9,7 +9,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-client-ui-tinyloop/remote'
 import type {
-  TinyLoopLocalServer, TinyLoopOverview, TinyLoopProjectFile, TinyLoopProjectPatch, TinyLoopProjects, TinyLoopRequest, TinyLoopSession,
+  TinyLoopLocalServer, TinyLoopOverview, TinyLoopProjectFile, TinyLoopProjectPatch,
+  TinyLoopProjects, TinyLoopRequest, TinyLoopSession, TinyLoopWorkHours,
 } from '../types.ts'
 
 /** A value that panels can watch. */
@@ -225,6 +226,10 @@ export class Panels {
 
   async projectFiles(id: string): Promise<readonly TinyLoopProjectFile[]> {
     return (await this.call(() => this.ctx.remote.tinyloopPanels.projectFiles(id))) ?? []
+  }
+
+  async projectWorkHours(id: string): Promise<TinyLoopWorkHours | null> {
+    return (await this.call(() => this.ctx.remote.tinyloopPanels.projectWorkHours(id))) ?? null
   }
 
   async loadLocal(): Promise<void> {

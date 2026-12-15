@@ -19,7 +19,7 @@ import type { PlanRuns, PlanRunView } from './plan-runs.ts'
 import type { ProjectStore } from './projects.ts'
 import type { Desk } from './desk.ts'
 import { ServerProbe, type ServerStatus } from './server-status.ts'
-import type { RequestRecord, RunFiles, RunStats } from './stats.ts'
+import type { RequestRecord, RunFiles, RunStats, WorkHoursReport } from './stats.ts'
 
 /** This machine's TinyLoop prefix: its OS and default shell (TinyLoop src/prefix.ts prefixFor). */
 const PREFIX = prefixFor(DEFAULT_CONFIG.shell)
@@ -38,6 +38,7 @@ export interface SessionPanelData {
   readonly engine: boolean
   readonly workdir: WorkdirInfo | null
   readonly stats: RunStats
+  readonly workHours: WorkHoursReport
   readonly changes: readonly ChangedFile[]
   /** Bumped on every engine response for the session. */
   readonly revision: number
@@ -112,6 +113,7 @@ export class TinyLoopHub {
       engine: workdir !== undefined || stats.requests > 0,
       workdir: workdir === undefined ? null : await workdirInfo(workdir),
       stats,
+      workHours: this.runFiles.workHours([sessionId]),
       changes: workdir === undefined ? [] : await changedFiles(this.transcript(sessionId), workdir),
       revision: this.revisions.get(sessionId) ?? 0,
     }
@@ -119,6 +121,16 @@ export class TinyLoopHub {
 
   requests(sessionId: string): RequestRecord[] {
     return this.runFiles.requests(sessionId)
+  }
+
+  /**
+   * Per-day active working hours aggregated across all sessions in a project.
+   * @param projectId - project identity.
+   * @returns working hours report, newest day first.
+   */
+  projectWorkHours(projectId: string): WorkHoursReport {
+    const project = this.projects.all().projects.find(item => item.id === projectId)
+    return this.runFiles.workHours(project?.sessionIds ?? [])
   }
 
   requestBody(sessionId: string, seq: number): string | null {
