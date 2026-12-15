@@ -1,174 +1,152 @@
-/** Right-sidebar run inspector: context, this run, changed files, server. */
+/**
+ * Run inspector: a section of the session panel (beside the chat, under Environment)
+ * with the task list, context, this run, working hours, sub-sessions and changed files.
+ * The session panel scrolls it; it is sized for the panel's 300–360px column.
+ * @module @deepseek-ai/dsh-client-ui-tinyloop/client/Inspector
+ */
 
-import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import { useCell, useSessionData, type Panels } from './data.ts'
+import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { useSessionData, type Panels } from './data.ts'
 import type { DeskData } from './desk.ts'
 import { TodoCheckpoints } from './Chat.tsx'
-import { selectViewTab } from './dom.ts'
-import { decimalHours, gib, percent, tokens, workDuration } from './format.ts'
-import { serverName, tierShare } from './ServerCard.tsx'
-import css from './tl.module.css'
+import { ChangedFileList, DiffStat } from './DiffView.tsx'
+import { confirmRevert, focusChange } from './changes-nav.ts'
+import { decimalHours, percent, tokens, workDuration } from './format.ts'
+import css from './inspector.module.css'
 
 /** Registration share. */
 export interface InspectorInjected {
   panels: Panels
   desk: DeskData
+  sessionId: string
+  /** Open another chat (a sub-session or the parent). */
+  openSession?: (sessionId: string) => void
 }
 
-type Props = PropsRuntime<'sidebar.right.pane.tab'> & InjectFace<InspectorInjected>
-
 /**
- * Render the inspector of the session the right sidebar belongs to.
- * @param props - session id and panel data.
- * @returns the inspector.
+ * The inspector section of one chat.
+ * @param props - session id, panel data and navigation.
+ * @returns the section body, or nothing before TinyLoop ran the chat (the panel then hides its title).
  */
-export function Inspector({ sessionId, panels, desk }: Props) {
+export function Inspector({ sessionId, panels, desk, openSession }: InjectFace<InspectorInjected>) {
   const { data, requests } = useSessionData(panels, sessionId)
-  const server = useCell(panels.overview)?.server ?? null
-  const stats = data?.stats
-  const contextWindow = server?.contextWindow ?? null
-  const context = stats?.context ?? { prompt: 0, cached: 0, fresh: 0, output: 0 }
-  const used = context.prompt + context.output
-  const cachedShare = context.prompt === 0 ? null : context.cached / context.prompt
-  const split = `${Math.round((context.cached / Math.max(1, used)) * 100)}%`
+  if (data === null || !data.engine) return null
+  const stats = data.stats
+  // The engine's context meter (current size, after compactions) wins over the last request's usage.
+  const meter = data.context
+  const contextWindow = meter?.window ?? null
+  const context = stats.context
+  const used = meter?.tokens ?? context.prompt + context.output
   const share = contextWindow === null || contextWindow === 0 ? null : used / contextWindow
-  const files = data?.changes.filter(file => file.status !== 'unchanged') ?? []
-  const tier = tierShare(server)
+  const files = data.changes.filter(file => file.status !== 'unchanged')
+  const added = files.reduce((sum, file) => sum + (file.added ?? 0), 0)
+  const removed = files.reduce((sum, file) => sum + (file.removed ?? 0), 0)
   const last = requests.at(-1)
-
-  const revert = async (): Promise<void> => {
-    if (files.length === 0) return
-    const what = files.length === 1 ? files[0]?.path : `${files.length} files`
-    if (!globalThis.confirm(`Revert ${what} to the last commit? Files this session created are deleted.`)) return
-    await panels.revert(sessionId, files.map(file => file.path))
-  }
+  const level = share === null ? 'ok' : share >= 0.85 ? 'high' : share >= 0.6 ? 'warn' : 'ok'
+  const isRepo = data.workdir?.isRepo !== false
+  const parent = data.parentSession
+  const cachedShare = percent(context.prompt === 0 ? null : context.cached / context.prompt)
+  const prefix = stats.requests === 0
+    ? '–'
+    : stats.prefixStableRequests === stats.requests ? `stable (${stats.requests})` : `kept ${stats.prefixStableRequests} of ${stats.requests}`
 
   return (
-    <div className={css.inspector}>
-      <TodoCheckpoints panels={panels} desk={desk} sessionId={sessionId} placement="sidebar" />
-      <div className={css.section}>Context</div>
-      {stats === undefined || stats.requests === 0
-        ? <div className={css.note}>Nothing sent yet. Token counts appear after the first request.</div>
-        : (
-          <div className={css.panel}>
-            <div className={css.big}>
-              <span className={css.bigValue}>{tokens(used)}</span>
-              {contextWindow !== null && <span className={css.bigOf}>/ {tokens(contextWindow)}</span>}
-              <span className={css.bigPct}>{percent(share)}</span>
-            </div>
-            {share !== null && (
-              <div style={{ padding: '6px 12px 10px' }}>
-                <div className={css.bar}>
-                  <div
-                    className={`${css.barFill} ${css.barSplit}`}
-                    style={{ width: `${Math.min(100, share * 100)}%`, ['--tl-split' as string]: split }}
-                  />
-                </div>
-              </div>
-            )}
-            <div className={css.legend}>
-              <span className={css.swatch} /><span>Cached prompt</span><span>{tokens(context.cached)} · {percent(cachedShare)}</span>
-            </div>
-            <div className={css.legend}>
-              <span className={`${css.swatch} ${css.swatchFresh}`} /><span>New prompt</span><span>{tokens(context.fresh)}</span>
-            </div>
-            <div className={css.legend}>
-              <span className={`${css.swatch} ${css.swatchNone}`} /><span>Output</span><span>{tokens(context.output)}</span>
-            </div>
-          </div>
-        )}
-
-      <div className={css.section}>This run</div>
-      <div className={css.panel}>
-        <div className={css.kv}><span>Decode</span><span>{stats?.lastDecodeTokS == null ? '–' : `${Math.round(stats.lastDecodeTokS)} tok/s`}</span></div>
-        <div className={css.kv}><span>First token</span><span>{stats?.lastFirstByteMs == null ? '–' : `${stats.lastFirstByteMs} ms`}</span></div>
-        <div className={css.kv}><span>Requests · tool calls</span><span>{stats === undefined ? '–' : `${stats.requests} / ${stats.maxTurns} · ${stats.toolCalls}`}</span></div>
-        <div className={css.kv}>
-          <span>Prefix hash</span>
-          <span className={css.mono}>{stats?.prefix ? stats.prefix.slice(0, 8) : '–'} {stats !== undefined && stats.requests > 0 && stats.prefixStableRequests === stats.requests ? <span className={css.green}>✓</span> : null}</span>
-        </div>
-      </div>
-      {stats !== undefined && stats.requests > 0 && (
-        <div className={css.note}>
-          {stats.prefixStableRequests === stats.requests
-            ? `Prefix unchanged across ${stats.requests} request${stats.requests === 1 ? '' : 's'}`
-            : `Prefix changed: ${stats.prefixStableRequests} of ${stats.requests} requests kept it`}
-          {last?.totalMs != null ? ` · last request ${(last.totalMs / 1000).toFixed(1)} s` : ''}
+    <div className={css.root}>
+      {data.todos.length > 0 && (
+        <div className={css.todos}>
+          <TodoCheckpoints panels={panels} desk={desk} sessionId={sessionId} placement="sidebar" />
         </div>
       )}
 
-      {data !== null && data.workHours.days.length > 0 && (
-        <>
-          <div className={css.section}>Working hours</div>
-          <div className={css.panel}>
-            <div className={css.kv}>
-              <span>Total</span>
-              <span className={css.mono} title={decimalHours(data.workHours.totalMs)}>
-                {workDuration(data.workHours.totalMs)} ({decimalHours(data.workHours.totalMs)})
-              </span>
-            </div>
-            {data.workHours.days.map(day => (
-              <div key={day.date} className={css.kv}>
-                <span className={css.mono}>{day.date}</span>
-                <span className={css.mono} title={decimalHours(day.activeMs)}>{workDuration(day.activeMs)}</span>
+      <section className={css.group}>
+        <h4 className={css.head}>
+          Context
+          {data.running && <span className={css.live}>running</span>}
+        </h4>
+        {stats.requests === 0
+          ? <p className={css.note}>Nothing sent yet.</p>
+          : (
+            <>
+              <div className={css.big}>
+                <span className={css.bigValue}>{tokens(used)}</span>
+                {contextWindow !== null && <span className={css.dim}>/ {tokens(contextWindow)}</span>}
+                <span className={css.right}>{percent(share)}</span>
               </div>
-            ))}
+              {share !== null && (
+                <div className={css.track} data-level={level}>
+                  <span style={{ width: `${Math.min(100, share * 100)}%` }} />
+                  {meter !== null && contextWindow !== null && meter.threshold > 0 && (
+                    <i style={{ left: `${Math.min(100, (meter.threshold / contextWindow) * 100)}%` }} title="Auto-compact starts here" />
+                  )}
+                </div>
+              )}
+              <Row label="Cached prompt" value={`${tokens(context.cached)} · ${cachedShare}`} />
+              <Row label="New prompt" value={tokens(context.fresh)} />
+              <Row label="Output" value={tokens(context.output)} />
+              {meter !== null && meter.compactions > 0 && <Row label="Compactions" value={String(meter.compactions)} />}
+            </>
+          )}
+      </section>
+
+      <section className={css.group}>
+        <h4 className={css.head}>This run</h4>
+        <Row label="Decode" value={stats.lastDecodeTokS == null ? '–' : `${Math.round(stats.lastDecodeTokS)} tok/s`} />
+        <Row label="First token" value={stats.lastFirstByteMs == null ? '–' : `${stats.lastFirstByteMs} ms`} />
+        <Row label="Requests · tool calls" value={`${stats.requests} · ${stats.toolCalls}`} />
+        <Row label="Prefix" value={prefix} />
+        {last?.totalMs != null && <Row label="Last request" value={`${(last.totalMs / 1000).toFixed(1)} s`} />}
+      </section>
+
+      {data.workHours.days.length > 0 && (
+        <section className={css.group}>
+          <h4 className={css.head}>Working hours</h4>
+          <Row label="Total" value={`${workDuration(data.workHours.totalMs)} (${decimalHours(data.workHours.totalMs)})`} />
+          <div className={css.days}>
+            {data.workHours.days.map(day => <Row key={day.date} label={day.date} value={workDuration(day.activeMs)} />)}
           </div>
-        </>
+        </section>
       )}
 
-      <div className={css.section}>Changed files</div>
-      {files.length === 0
-        ? <div className={css.note}>{data?.workdir?.isRepo === false ? 'Not a git repository.' : 'No changes yet.'}</div>
-        : (
-          <>
-            <div className={css.panel}>
-              {files.map(file => (
-                <div key={file.path} className={css.kv}>
-                  <span className={css.mono} style={{ color: 'var(--tl-text)', overflow: 'hidden', textOverflow: 'ellipsis' }} title={file.path}>{file.path.split('/').at(-1)}</span>
-                  <span className={css.mono}>
-                    {file.added !== null && <span className={css.green}>+{file.added} </span>}
-                    {file.removed !== null && <span className={css.red}>−{file.removed}</span>}
-                    {file.added === null && file.removed === null && <span className={css.dim}>{file.status}</span>}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className={css.buttons}>
-              <button type="button" className={css.button} onClick={() => { selectViewTab('Changes') }}>Review diff</button>
-              <button type="button" className={css.button} onClick={() => { void revert() }}>Revert</button>
-            </div>
-          </>
-        )}
+      {(parent !== null || data.subSessions.length > 0) && (
+        <section className={css.group}>
+          <h4 className={css.head}>Sub-sessions</h4>
+          {parent !== null && (
+            <button type="button" className={css.link} onClick={() => { openSession?.(parent) }}>↰ Parent chat</button>
+          )}
+          {data.subSessions.map(child => (
+            <button key={child.id} type="button" className={css.link} onClick={() => { openSession?.(child.id) }} title={child.id}>↳ {child.title}</button>
+          ))}
+        </section>
+      )}
 
-      <div className={css.section}>Server</div>
-      {server === null
-        ? <div className={css.note}>No model server status.</div>
-        : (
-          <>
-            <div className={css.panel}>
-              <div className={css.kv}><span>{serverName(server)}</span><span className={css.mono}>{server.address}</span></div>
-              <div className={css.kv}><span>Status</span><span className={server.online ? css.green : css.red}>{server.online ? (server.busy ? 'working' : 'online') : 'offline'}{server.version !== null ? <span className={css.dim}> · {server.version.split('+')[0]}</span> : null}</span></div>
-              {tier !== null && (
-                <>
-                  <div className={css.kv}>
-                    <span>Host tier</span><span>{gib(server.hostUsedBytes)} / {gib(server.hostCapacityBytes)} GiB</span>
-                  </div>
-                  <div style={{ padding: '0 12px 12px' }}>
-                    <div className={css.bar}><div className={`${css.barFill} ${tier > 0.9 ? css.barWarn : ''}`} style={{ width: `${Math.min(100, tier * 100)}%` }} /></div>
-                  </div>
-                </>
-              )}
-              {server.cachedShare !== null && (
-                <div className={css.kv}><span>Cache hits since start</span><span>{percent(server.cachedShare)}</span></div>
-              )}
-            </div>
-            {tier !== null && tier > 0.9 && (
-              <div className={css.warn}><span>⚠</span><span>Nearly full. Restored sessions may push out this session's cache.</span></div>
-            )}
-          </>
-        )}
+      <section className={css.group}>
+        <h4 className={css.head}>
+          Changes
+          {files.length > 0 && <DiffStat added={added} removed={removed} squares={false} />}
+        </h4>
+        {files.length === 0
+          ? <p className={css.note}>No changes yet.</p>
+          : (
+            <>
+              <ChangedFileList files={files} panels={panels} sessionId={sessionId} isRepo={isRepo} />
+              <div className={css.actions}>
+                <button type="button" className={css.action} onClick={() => { if (files[0] !== undefined) focusChange(files[0].path) }}>Review</button>
+                <button type="button" className={css.action} onClick={() => { void confirmRevert(panels, sessionId, files.map(file => file.path), isRepo) }}>
+                  Revert all
+                </button>
+              </div>
+            </>
+          )}
+      </section>
+    </div>
+  )
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className={css.row}>
+      <span>{label}</span>
+      <span>{value}</span>
     </div>
   )
 }

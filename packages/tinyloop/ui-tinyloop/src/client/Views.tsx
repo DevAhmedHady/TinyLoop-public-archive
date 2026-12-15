@@ -1,24 +1,21 @@
 /** Chat header line and the Changes and Raw requests views. */
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { useSessionData, type Panels } from './data.ts'
 import { percent, tildePath, timeOfDay, tokens } from './format.ts'
+import { confirmRevert, onFocusChange } from './changes-nav.ts'
+import { DiffFileCard, DiffModeSwitch } from './DiffView.tsx'
 import css from './tl.module.css'
+import diffCss from './diff.module.css'
 
 /** Registration share of every session panel. */
 export interface PanelsInjected {
   panels: Panels
 }
 
-/** Registration share of the inspector button. */
-export interface InspectorButtonInjected extends PanelsInjected {
-  toggleInspector: () => void
-}
-
 type HeaderProps = PropsRuntime<'conversation.session.header.actions'> & InjectFace<PanelsInjected>
-type ButtonProps = PropsRuntime<'conversation.session.header.utilities'> & InjectFace<InspectorButtonInjected>
 type ViewProps = PropsRuntime<'conversation.view'> & InjectFace<PanelsInjected>
 
 /**
@@ -62,98 +59,88 @@ export function HeaderInfo({ sessionId, panels }: HeaderProps) {
 }
 
 /**
- * Header button that shows or hides the run inspector.
- * @param props - session id and the toggle.
- * @returns the button.
- */
-export function InspectorButton({ toggleInspector }: ButtonProps) {
-  return (
-    <button type="button" className={css.headerButton} title="Run inspector" aria-label="Run inspector" onClick={toggleInspector}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="16" rx="3" />
-        <path d="M15 4v16" />
-      </svg>
-    </button>
-  )
-}
-
-/** Colour one unified-diff line. */
-function lineClass(line: string): string {
-  const meta = ['+++', '---', 'diff ', 'index '].some(head => line.startsWith(head))
-  if (meta) return css.diffMeta ?? ''
-  if (line.startsWith('@@')) return css.diffHunk ?? ''
-  if (line.startsWith('+')) return css.diffAdd ?? ''
-  if (line.startsWith('-')) return css.diffDel ?? ''
-  return ''
-}
-
-/**
- * A unified diff with added and removed lines coloured.
- * @param props - diff text.
- * @returns the block.
- */
-export function DiffBlock({ text }: { text: string }) {
-  if (text.trim() === '') return <div className={css.note}>No difference against HEAD.</div>
-  return (
-    <pre className={css.diff}>
-      {text.replace(/\n$/u, '').split('\n').map((line, i) => <div key={i} className={`${css.diffLine} ${lineClass(line)}`}>{line === '' ? ' ' : line}</div>)}
-    </pre>
-  )
-}
-
-/**
- * Files this session's tool calls wrote, each with its diff against HEAD.
+ * Files this session's tool calls wrote, GitHub / VS Code style: a sticky toolbar
+ * (totals, Unified / Split, expand or collapse all, revert all) and one card per file.
  * @param props - session id and panel data.
  * @returns the view.
  */
 export function ChangesView({ sessionId, panels }: ViewProps) {
   const { data } = useSessionData(panels, sessionId)
   const files = data?.changes.filter(file => file.status !== 'unchanged') ?? []
-  const [open, setOpen] = useState<string | null>(null)
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const [diffs, setDiffs] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
-  const selected = open ?? files[0]?.path ?? null
   const revision = data?.revision ?? 0
+  const isRepo = data?.workdir?.isRepo !== false
+  const openPaths = files.map(file => file.path).filter(path => !closed.has(path))
+  const openKey = openPaths.join('\n')
 
   useEffect(() => {
-    if (selected === null) return
     let live = true
-    void panels.diff(sessionId, selected).then((text) => { if (live) setDiffs(d => ({ ...d, [selected]: text })) })
+    for (const path of openKey === '' ? [] : openKey.split('\n')) {
+      void panels.diff(sessionId, path).then((text) => { if (live) setDiffs(d => ({ ...d, [path]: text })) })
+    }
     return () => { live = false }
-  }, [panels, sessionId, selected, revision])
+  }, [panels, sessionId, openKey, revision])
 
-  const revert = async (paths: string[]): Promise<void> => {
-    const what = paths.length === 1 ? paths[0] : `${paths.length} files`
-    if (!window.confirm(`Revert ${what} to the last commit? Files this session created are deleted.`)) return
+  useEffect(() => onFocusChange((path) => {
+    setClosed((set) => { const next = new Set(set); next.delete(path); return next })
+    // After the card opens, bring it to the top of the view.
+    requestAnimationFrame(() => { document.getElementById(`tl-diff-${path}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }) })
+  }), [])
+
+  const revert = useCallback(async (paths: string[]): Promise<void> => {
     setBusy(true)
-    try { await panels.revert(sessionId, paths) } finally { setBusy(false) }
-  }
+    try { await confirmRevert(panels, sessionId, paths, isRepo) } finally { setBusy(false) }
+  }, [panels, sessionId, isRepo])
+  const toggle = useCallback((path: string): void => {
+    setClosed((set) => {
+      const next = new Set(set)
+      if (next.has(path)) next.delete(path)
+      else next.add(path)
+      return next
+    })
+  }, [])
+  const revertOne = useCallback((path: string): void => { void revert([path]) }, [revert])
+  const totalAdded = files.reduce((sum, file) => sum + (file.added ?? 0), 0)
+  const totalRemoved = files.reduce((sum, file) => sum + (file.removed ?? 0), 0)
 
   return (
     <div className={css.view}>
       <div className={css.viewInner}>
-        <div className={css.viewTitle}>
-          <span className={css.grow}>{files.length === 1 ? '1 file changed' : `${files.length} files changed`}</span>
-          {data?.workdir != null && <span className={`${css.mono} ${css.dim}`}>{tildePath(data.workdir.workdir)}</span>}
-          {files.length > 0 && <button type="button" className={css.button} disabled={busy} onClick={() => { void revert(files.map(f => f.path)) }}>Revert all</button>}
+        <div className={diffCss.toolbar}>
+          <span className={diffCss.summary}>
+            <b>{files.length === 1 ? '1 file changed' : `${files.length} files changed`}</b>
+            {files.length > 0 && (
+              <> <span className={diffCss.plus}>+{totalAdded}</span> <span className={diffCss.minus}>−{totalRemoved}</span></>
+            )}
+            {data?.workdir != null && (
+              <span className={css.dim}> · {tildePath(data.workdir.workdir)}{isRepo ? '' : ' · against the files before this chat'}</span>
+            )}
+          </span>
+          {files.length > 0 && (
+            <>
+              <DiffModeSwitch />
+              <button type="button" className={diffCss.ghost} onClick={() => { setClosed(closed.size === 0 ? new Set(files.map(f => f.path)) : new Set()) }}>
+                {closed.size === 0 ? 'Collapse all' : 'Expand all'}
+              </button>
+              <button type="button" className={diffCss.ghost} disabled={busy} onClick={() => { void revert(files.map(f => f.path)) }}>Revert all</button>
+            </>
+          )}
         </div>
-        {data?.workdir?.isRepo === false && (
-          <div className={css.empty}>This folder is not a git repository, so changes cannot be listed.</div>
-        )}
-        {files.length === 0 && data?.workdir?.isRepo !== false && (
+        {files.length === 0 && (
           <div className={css.empty}>No changes yet. Files the agent writes show up here with their diff.</div>
         )}
         {files.map(file => (
-          <div key={file.path} className={css.card}>
-            <div className={`${css.cardHead} ${css.rowButton}`} onClick={() => { setOpen(selected === file.path ? '' : file.path) }}>
-              <span className={`${css.mono} ${css.grow}`}>{file.path}</span>
-              {file.status === 'added' && <span className={css.green}>new</span>}
-              {file.status === 'deleted' && <span className={css.red}>deleted</span>}
-              {file.added !== null && <span className={`${css.mono} ${css.green}`}>+{file.added}</span>}
-              {file.removed !== null && <span className={`${css.mono} ${css.red}`}>−{file.removed}</span>}
-              <button type="button" className={css.link} disabled={busy} onClick={(event) => { event.stopPropagation(); void revert([file.path]) }}>Revert</button>
-            </div>
-            {selected === file.path && <div className={css.cardBody}><DiffBlock text={diffs[file.path] ?? ''} /></div>}
+          <div key={file.path} id={`tl-diff-${file.path}`}>
+            <DiffFileCard
+              file={file}
+              text={diffs[file.path] ?? null}
+              open={!closed.has(file.path)}
+              busy={busy}
+              onToggle={toggle}
+              onRevert={revertOne}
+            />
           </div>
         ))}
       </div>

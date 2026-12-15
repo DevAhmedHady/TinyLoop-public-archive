@@ -174,7 +174,7 @@ describe('SessionPanelState visibility', () => {
     expect(state.visibility.getSnapshot()).toBe(first)
   })
 
-  it('flips and persists the docking preference when the gutter has room, closing any overlay', () => {
+  it('flips the docking preference when the gutter has room, closing any overlay, and shows again on the next launch', () => {
     const { state, a } = newState()
     state.toggle(A)
     expect(state.visibility.getSnapshot().overlay).toBe(A)
@@ -182,8 +182,7 @@ describe('SessionPanelState visibility', () => {
     expect(state.visibility.getSnapshot().overlay).toBeNull()
     state.toggle(A)
     expect(state.visibility.getSnapshot()).toEqual({ pinned: false, overlay: null })
-    expect(localStorage.getItem(PINNED_STORAGE_KEY)).toBe('false')
-    expect(new SessionPanelState().visibility.getSnapshot().pinned).toBe(false)
+    expect(new SessionPanelState().visibility.getSnapshot().pinned).toBe(true)
     state.toggle(A)
     expect(state.visibility.getSnapshot().pinned).toBe(true)
   })
@@ -209,8 +208,8 @@ describe('SessionPanelState visibility', () => {
     expect(state.visibility.getSnapshot()).toBe(before)
   })
 
-  it('treats a stored value other than false as the default', () => {
-    localStorage.setItem(PINNED_STORAGE_KEY, '"yes"')
+  it('ignores a docking preference an earlier build stored as hidden', () => {
+    localStorage.setItem(PINNED_STORAGE_KEY, 'false')
     expect(newState().state.visibility.getSnapshot().pinned).toBe(true)
   })
 

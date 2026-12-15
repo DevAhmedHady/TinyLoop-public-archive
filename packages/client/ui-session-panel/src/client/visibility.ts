@@ -1,9 +1,9 @@
-/** Session panel visibility: the persisted docking preference, the transient overlay, the dock probes, and the presentation. */
+/** Session panel visibility: the docking preference (shown each launch), the transient overlay, the dock probes, and the presentation. */
 import { createSnapshotStore, type ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionPanelDockable, SessionPanelPresentation, SessionPanelProbes, SessionPanelVisibility } from './slots.ts'
 
-/** localStorage key of the docking preference. */
+/** localStorage key an earlier build kept the docking preference under; no longer read, so a hidden panel never stays hidden. */
 export const PINNED_STORAGE_KEY = 'dsh.sessionPanel.pinned'
 
 const NO_SESSIONS: SessionPanelDockable = new Map()
@@ -35,8 +35,8 @@ export function presentationOf(
  * or no Chat View shows that Session any longer.
  */
 export class SessionPanelState {
-  // A stored value other than `false` keeps the default: the panel docks.
-  private readonly pinned = createSnapshotStore<unknown>(true, { persist: { name: PINNED_STORAGE_KEY } })
+  // TinyLoop: the panel shows by default on every launch; hiding it lasts until the app restarts.
+  private readonly pinned = createSnapshotStore<unknown>(true)
   private readonly overlay = createSnapshotStore<SessionId | null>(null)
   private readonly room = createSnapshotStore<SessionPanelDockable>(NO_SESSIONS)
   private readonly fits = createSnapshotStore<SessionPanelProbes>(NO_PROBES)

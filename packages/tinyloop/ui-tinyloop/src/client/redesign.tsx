@@ -20,7 +20,8 @@ import { AgentsChip, HeroFolders } from './Hero.tsx'
 import type { ProjectsInjected, Source } from './Projects.tsx'
 import { AboutIcon, AboutPage, KeyboardIcon, KeyboardPage, LimitsIcon, LimitsPage, ToolsIcon, ToolsPage } from './SettingsPages.tsx'
 import { SidebarTop } from './Sidebar.tsx'
-import type { ChatTabs } from './tabs.ts'
+import { ContextRing, SubSessionButton } from './ContextRing.tsx'
+import type { ChatTabs } from './tab-state.ts'
 
 /** What the redesign needs from the client entry. */
 export interface RedesignDeps {
@@ -47,6 +48,7 @@ const TOOL_VIEWS = [
   ['todo', TodoToolRow],
   ['subagent', ExtraToolRow],
   ['ask_user', ExtraToolRow],
+  ['new_session', ExtraToolRow],
 ] as const
 
 const SETTINGS_PAGES = [
@@ -119,6 +121,20 @@ export function registerRedesign(ctx: Context, deps: RedesignDeps): void {
     }, FollowUpHint))
   }
 
+  // Right of the chat box: Sub-session button, then the context usage ring.
+  ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+    name: 'conversation.input.right',
+    id: 'tinyloop-subsession',
+    order: -20,
+    inject: (sessionId: SessionId) => ({ panels, desk, sessionId, openSession: (id: string) => { deps.openChat(id) } }),
+  }, SubSessionButton))
+  ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+    name: 'conversation.input.right',
+    id: 'tinyloop-context-ring',
+    order: -10,
+    inject: (sessionId: SessionId) => ({ panels, desk, sessionId, openSession: (id: string) => { deps.openChat(id) } }),
+  }, ContextRing))
+
   ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
     name: 'conversation.session.header.utilities',
     id: 'tinyloop-open-in',
@@ -157,7 +173,7 @@ export function registerRedesign(ctx: Context, deps: RedesignDeps): void {
       name: 'tool.call.toolview',
       key,
       priority: -1,
-      inject: (sessionId: SessionId) => ({ desk, sessionId }),
+      inject: (sessionId: SessionId) => ({ desk, sessionId, panels }),
     }, view))
   }
 

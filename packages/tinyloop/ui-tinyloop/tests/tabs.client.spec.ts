@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   closePane, closeTab, EMPTY_TABS, MAX_PANES, MIN_PANE_SHARE, onlyFocusedPane, parseTabs, replaceTab,
   resizePanes, showInPane, showTab, splitNext, splitTab, type TabsState,
-} from '../src/client/tabs.ts'
+} from '../src/client/tab-state.ts'
 
 const open = (...ids: string[]): TabsState => ids.reduce(showTab, EMPTY_TABS)
 

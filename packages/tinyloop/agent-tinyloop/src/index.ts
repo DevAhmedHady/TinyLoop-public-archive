@@ -27,6 +27,8 @@ import { ProjectStore } from './projects.ts'
 import { Desk } from './desk.ts'
 import { ENGINE_VERSION } from './engine-version.ts'
 import { RunFiles } from './stats.ts'
+import { compactStored, messageSession, startSubSession, SubSessions } from './session-ops.ts'
+import type { Limits } from 'tinyloop/src/loop.ts'
 
 /** This machine's TinyLoop prefix: its OS and default shell (TinyLoop src/prefix.ts prefixFor). */
 const PREFIX = prefixFor(DEFAULT_CONFIG.shell)
@@ -35,6 +37,8 @@ export { createTinyLoopEngine, inputText } from './engine-turn.ts'
 export { ChunkTranslator, toTokenUsage } from './stream.ts'
 export { configFor, isLocal, UnsupportedRouteError } from './connection.ts'
 export { ConversationStore } from './store.ts'
+export { todoHintFor } from './engine-turn.ts'
+export { compactStored, readContextUsage, SubSessions, writeContextUsage, type ContextUsage } from './session-ops.ts'
 export { TinyLoopHub, type SessionPanelData } from './hub.ts'
 export type { ServerStatus } from './server-status.ts'
 export { computeWorkHours, DEFAULT_IDLE_GAP_MS, type DayWorkHours, type RequestRecord, type RunStats, type WorkHoursReport } from './stats.ts'
@@ -59,7 +63,7 @@ export const inject = ['agentLoop']
 export interface Config {
   /** Agent preset whose sessions run on TinyLoop. */
   preset: string
-  /** Model requests per user message before the turn stops. */
+  /** Model requests per user message before the turn stops; 0 = no cap (Pi has none; the loop guards still stop real loops). */
   maxTurns: number
   /** Stop when one request's prompt plus output exceeds this many tokens. */
   tokenBudget: number
@@ -74,7 +78,7 @@ export interface Config {
 /** Runtime schema. */
 export const Config: z<Config> = z.object({
   preset: z.string().default('tinyloop'),
-  maxTurns: z.natural().min(1).default(200),
+  maxTurns: z.natural().min(0).default(0),
   tokenBudget: z.natural().min(1000).default(100000),
   wallClockS: z.natural().min(10).default(3600),
   dataDir: z.string().default(''),
@@ -95,8 +99,33 @@ export function apply(ctx: Context, config: Config): void {
   const limits = { maxTurns: config.maxTurns, tokenBudget: config.tokenBudget, wallClockS: config.wallClockS }
   const desk = new Desk(ctx, limits, ENGINE_VERSION, dataDir)
   const hub = new TinyLoopHub(ctx, runFiles, planRuns, config.statusProvider, projects, desk)
+  const subSessions = new SubSessions(dataDir)
+  hub.subSessions = subSessions
   ctx.provide('tinyloop', hub)
-  registerTinyLoopCommands(ctx, { desk, store, runFiles, dataDir, rgPath: resolveRgPath })
+  const contextWindow = (): Promise<number | null> => hub.serverStatus().then(status => status?.contextWindow ?? null).catch(() => null)
+  /** The limits a turn runs with now: config, the user's auto-compact switch, the server's window. */
+  const currentLimits = async (): Promise<Limits> => {
+    const window = await contextWindow()
+    return {
+      ...limits,
+      autoCompact: desk.policy().autoCompact ?? true,
+      ...window !== null && window > 0 ? { contextWindow: window } : {},
+    }
+  }
+  const workdirOf = (sessionId: string): string => {
+    const agents = ctx.get('agents') as { get(id: string): { session: { header: { cwd?: string } } } | undefined } | undefined
+    return agents?.get(sessionId)?.session.header.cwd ?? process.cwd()
+  }
+  const compactDeps = { store, dataDir, rgPath: resolveRgPath, limits: currentLimits }
+  hub.setIdleCompactor(sessionId => compactStored(ctx, compactDeps, sessionId, workdirOf(sessionId), AbortSignal.timeout(600_000)))
+  const startChild = (parentId: string, workdir: string, title: string, task: string): Promise<string> =>
+    startSubSession(ctx, subSessions, { parentId, workdir, preset: config.preset, title, task })
+  hub.setSubSessionStarter(startChild)
+  hub.setMessenger((sessionId, text, running) => {
+    messageSession(ctx, sessionId, text, running)
+    return Promise.resolve()
+  })
+  registerTinyLoopCommands(ctx, { desk, store, runFiles, dataDir, rgPath: resolveRgPath, hub, startChild })
   const engine = createTinyLoopEngine(ctx, {
     preset: config.preset,
     limits,
@@ -107,7 +136,12 @@ export function apply(ctx: Context, config: Config): void {
     projects,
     desk,
     store,
-    contextWindow: () => hub.serverStatus().then(status => status?.contextWindow ?? null).catch(() => null),
+    contextWindow,
+    onRunning: (sessionId, running) => { hub.noteRunning(sessionId, running) },
+    onSkipper: (sessionId, skip) => { hub.setSkipper(sessionId, skip) },
+    onCompacting: (sessionId, compacting) => { hub.noteCompacting(sessionId, compacting) },
+    compactRequested: sessionId => hub.takeCompactRequest(sessionId),
+    startSubSession: startChild,
     onActivity: (sessionId) => { hub.noteActivity(sessionId) },
     onLiveRate: (sessionId, tokS) => { hub.noteLiveRate(sessionId, tokS) },
     onWorkdir: (sessionId, workdir) => { hub.noteWorkdir(sessionId, workdir) },

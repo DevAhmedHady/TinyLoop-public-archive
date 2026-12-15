@@ -13,7 +13,7 @@ import type {} from '@deepseek-ai/dsh-agent-tinyloop'
 import type {} from '@deepseek-ai/dsh-api-remote-access'
 import type {
   TinyLoopLocalServer, TinyLoopOverview, TinyLoopProjectFile, TinyLoopProjectFolder, TinyLoopProjectPatch, TinyLoopProjects,
-  TinyLoopProject, TinyLoopRequest, TinyLoopServerStatus, TinyLoopSession, TinyLoopWorkHours,
+  TinyLoopProject, TinyLoopRequest, TinyLoopServerStatus, TinyLoopSession, TinyLoopWorkHours, TinyLoopCompactResult, TinyLoopSkipKind,
   TinyLoopEngineInfo, TinyLoopChatMode, TinyLoopFolderInfo, TinyLoopLiveShell,
   TinyLoopPlanCheck, TinyLoopPlanFile, TinyLoopRouteInfo, TinyLoopRouteTest, TinyLoopTodoPlacement,
 } from './types.ts'
@@ -72,6 +72,42 @@ export class TinyLoopPanelsService extends TypertRemoteService {
   @Remote
   async session(sessionId: string): Promise<TinyLoopSession> {
     return this.guard(() => this.ctx.tinyloop.session(sessionId))
+  }
+
+  /**
+   * Compact a session's context now (the usage ring's action): before the next
+   * step of a running turn, or at once for an idle session.
+   * @param sessionId - Session identity.
+   * @returns what happened, as a line for the user.
+   */
+  @Remote
+  async compact(sessionId: string): Promise<TinyLoopCompactResult> {
+    return this.guard(() => this.ctx.tinyloop.requestCompact(sessionId))
+  }
+
+  /**
+   * Start a sub-session from a chat: a new TinyLoop chat in the same workspace, started with the brief.
+   * @param sessionId - the parent chat.
+   * @param title - short title.
+   * @param task - self-contained brief.
+   * @returns the new session id.
+   */
+  @Remote
+  async startSubSession(sessionId: string, title: string, task: string): Promise<string> {
+    return this.guard(() => this.ctx.tinyloop.startSubSession(sessionId, title, task))
+  }
+
+  /**
+   * Skip a tool call from its row: cancel a running one, mark an orphaned one, or tell the agent to move past a failed one.
+   * @param sessionId - Session identity.
+   * @param callId - the tool call.
+   * @param kind - running, orphaned or failed.
+   * @param what - the command or call, for the failed-call message.
+   * @returns what happened, as a line for the user.
+   */
+  @Remote
+  async skipCall(sessionId: string, callId: string, kind: TinyLoopSkipKind, what: string): Promise<TinyLoopCompactResult> {
+    return this.guard(async () => ({ ...await this.ctx.tinyloop.skipCall(sessionId, callId, kind, what), queued: false }))
   }
 
   /**

@@ -117,6 +117,27 @@ export interface TinyLoopTodoItem {
   readonly status: 'pending' | 'in_progress' | 'done'
 }
 
+/** Context meter of one session: what the usage ring shows. */
+export interface TinyLoopContextUsage {
+  readonly tokens: number
+  readonly window: number
+  readonly threshold: number
+  readonly keepRecent: number
+  readonly autoCompact: boolean
+  readonly compactions: number
+  readonly lastCompact: { readonly at: string; readonly reason: string; readonly before: number; readonly after: number } | null
+  readonly compacting: boolean
+  readonly pending: boolean
+  readonly updatedAt: string
+}
+
+/** Result of the ring's Compact action. */
+export interface TinyLoopCompactResult {
+  readonly ok: boolean
+  readonly queued: boolean
+  readonly text: string
+}
+
 /** Panel data of one session. */
 export interface TinyLoopSession {
   readonly sessionId: string
@@ -127,8 +148,21 @@ export interface TinyLoopSession {
   readonly workHours: TinyLoopWorkHours
   readonly todos: readonly TinyLoopTodoItem[]
   readonly changes: readonly TinyLoopChangedFile[]
+  /** Context meter, or null before the first response. */
+  readonly context: TinyLoopContextUsage | null
+  /** The chat this one was started from, when it is a sub-session. */
+  readonly parentSession: string | null
+  /** Sub-sessions started from this chat. */
+  readonly subSessions: readonly { readonly id: string; readonly title: string; readonly at: string }[]
+  /** Whether a TinyLoop turn of this session runs now. */
+  readonly running: boolean
+  /** Tool calls the user skipped. */
+  readonly skippedCalls: readonly string[]
   readonly revision: number
 }
+
+/** What Skip does with a tool call: cancel it (running), mark it (orphaned), or tell the agent to move on (failed). */
+export type TinyLoopSkipKind = 'running' | 'orphaned' | 'failed'
 
 /** A plan step as the plan file declares it. */
 export interface TinyLoopPlanStep {

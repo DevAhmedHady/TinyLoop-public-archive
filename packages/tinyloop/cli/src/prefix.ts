@@ -47,7 +47,7 @@ const RULES = [
 
 export const SYSTEM_PROMPT = systemPromptFor('Windows', 'powershell');
 
-export const TOOL_NAMES = ['read', 'write', 'edit', 'grep', 'glob', 'shell', 'list', 'fetch', 'todo', 'subagent', 'ask_user'] as const;
+export const TOOL_NAMES = ['read', 'write', 'edit', 'grep', 'glob', 'shell', 'list', 'fetch', 'todo', 'subagent', 'ask_user', 'new_session'] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 /** Literal tools JSON, fixed order. Edit with care: these bytes are the cache key. */
@@ -69,6 +69,7 @@ const TOOLS_JSON_TEMPLATE =
     '{"type":"function","function":{"name":"todo","description":"Update the session task checklist (items: [{title, status: pending|in_progress|done}]).","parameters":{"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"title":{"type":"string"},"status":{"type":"string","enum":["pending","in_progress","done"]}},"required":["title","status"]}}},"required":["items"]}}}',
     '{"type":"function","function":{"name":"subagent","description":"Delegate a focused research or sub-task to an isolated child agent so the main thread stays lean. Only available when Sub-agents are enabled.","parameters":{"type":"object","properties":{"task":{"type":"string"},"readonly":{"type":"boolean","description":"Default true (read-only research)"}},"required":["task"]}}}',
     '{"type":"function","function":{"name":"ask_user","description":"Ask the user interactive multiple-choice questions with clickable options instead of listing numbered options in prose.","parameters":{"type":"object","properties":{"questions":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"question":{"type":"string"},"header":{"type":"string"},"options":{"type":"array","items":{"type":"object","properties":{"label":{"type":"string"},"description":{"type":"string"}},"required":["label"]}},"multi_select":{"type":"boolean"}},"required":["id","question"]}}},"required":["questions"]}}}',
+    '{"type":"function","function":{"name":"new_session","description":"Start a separate chat (sub-session) in this folder that works on its own task while this chat continues. Use when the user asks for a sub-session, or to execute a plan or a large independent piece of work. The brief must be self-contained: goal, files, steps, how to verify.","parameters":{"type":"object","properties":{"title":{"type":"string","description":"Short title, 3-6 words"},"task":{"type":"string","description":"Self-contained brief for the new chat"}},"required":["title","task"]}}}',
   ].join(',') +
   ']';
 

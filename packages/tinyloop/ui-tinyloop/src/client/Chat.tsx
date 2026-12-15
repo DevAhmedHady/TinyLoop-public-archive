@@ -50,7 +50,10 @@ export function OpenInButtons({ panels, desk, sessionId }: InjectFace<ChatInject
 
 // ---- Tool rows ----
 
-type ToolProps = ToolCallViewProps & InjectFace<{ desk: DeskData; sessionId: string }>
+type ToolProps = ToolCallViewProps & InjectFace<{ desk: DeskData; sessionId: string; panels: Panels }>
+
+/** Last line the engine adds to a call the user skipped (cli/src/loop.ts SKIPPED_TEXT). */
+const SKIPPED_RE = /skipped by the user: [^\n]*$/u
 
 function resultText(props: ToolProps): string {
   if (props.phase !== 'result') return ''
@@ -81,7 +84,10 @@ function lines(text: string): number {
   return text === '' ? 0 : text.replace(/\n$/u, '').split('\n').length
 }
 
-function StatusIcon({ state }: { state: 'running' | 'done' | 'error' }) {
+function StatusIcon({ state }: { state: 'running' | 'done' | 'error' | 'skipped' }) {
+  if (state === 'skipped') {
+    return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--tl-text-3)" strokeWidth="2.2" strokeLinecap="round" role="img" aria-label="Skipped"><path d="M5 6l7 6-7 6M13 6l7 6-7 6" /></svg>
+  }
   if (state === 'running') {
     return <svg className={css.spin} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--tl-orange)" strokeWidth="2.4" strokeLinecap="round" role="img" aria-label="Running"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
   }
@@ -99,8 +105,42 @@ interface RowParts {
   open?: boolean
 }
 
-function ToolRowShell(props: ToolProps & RowParts & { name: string }) {
-  const state = props.phase !== 'result' ? 'running' : props.block.isError ? 'error' : 'done'
+/**
+ * Skip for a call that is stuck or failed: cancel a running call (the turn goes on), mark a row
+ * that never got a result (orphaned), or tell the agent to move past a failed call.
+ */
+function SkipButton({ props, kind, what }: { props: ToolProps; kind: 'running' | 'orphaned' | 'failed'; what: string }) {
+  const [state, setState] = useState<string>('idle')
+  const title = kind === 'running'
+    ? 'Cancel this call; the agent is told you skipped it and carries on'
+    : kind === 'orphaned'
+      ? 'This call never finished (the turn ended or the app restarted); mark it skipped'
+      : 'Tell the agent to move on without retrying this call'
+  return (
+    <button
+      type="button"
+      className={css.skipButton}
+      disabled={state === 'busy'}
+      title={state === 'idle' || state === 'busy' ? title : state}
+      onClick={(event) => {
+        event.stopPropagation()
+        setState('busy')
+        void props.panels.skipCall(props.sessionId, props.callId, kind, what).then((text) => { setState(text) })
+      }}
+    >
+      {state === 'busy' ? 'Skipping…' : 'Skip'}
+    </button>
+  )
+}
+
+function ToolRowShell(props: ToolProps & RowParts & { name: string; what?: string }) {
+  const { data } = useSessionData(props.panels, props.sessionId)
+  const text = resultText(props)
+  const skipped = (data?.skippedCalls.includes(props.callId) ?? false) || SKIPPED_RE.test(text.trim())
+  const pending = props.phase !== 'result'
+  const state = skipped ? 'skipped' : pending ? 'running' : props.block.isError ? 'error' : 'done'
+  // A row still "running" while no TinyLoop turn runs is orphaned (the turn ended or the app restarted).
+  const skipKind = skipped || data === null ? null : pending ? (data.running ? 'running' : 'orphaned') : props.block.isError ? 'failed' : null
   const [open, setOpen] = useState(props.open ?? false)
   const expandable = props.body !== undefined && props.body !== null
   return (
@@ -116,7 +156,8 @@ function ToolRowShell(props: ToolProps & RowParts & { name: string }) {
         <StatusIcon state={state} />
         <span className={css.toolName}>{props.name}</span>
         <span className={css.toolSummary}>{props.summary}</span>
-        {props.meta !== undefined && <span className={css.toolMeta}>{props.meta}</span>}
+        {props.meta !== undefined && <span className={css.toolMeta}>{skipped && pending ? 'skipped' : props.meta}</span>}
+        {skipKind !== null && <SkipButton props={props} kind={skipKind} what={props.what ?? `${props.name} ${typeof props.summary === 'string' ? props.summary : ''}`.trim()} />}
         {props.action}
       </div>
       {expandable && open && props.body}
@@ -276,15 +317,17 @@ export function ShellToolRow(props: ToolProps) {
     return () => { clearInterval(timer) }
   }, [running])
   const text = resultText(props)
-  const exit = /(?:exit code (\S+)|timed out after \d+ s|aborted)$/u.exec(text.trim())
-  const body = running ? (live?.text ?? '') : text.replace(/\n?(?:exit code \S+|timed out after \d+ s|aborted)$/u, '')
+  const skippedByUser = SKIPPED_RE.test(text.trim())
+  const exit = skippedByUser ? null : /(?:exit code (\S+)|timed out after \d+ s|aborted)$/u.exec(text.trim())
+  const body = running ? (live?.text ?? '') : text.trim().replace(SKIPPED_RE, '').replace(/\n?(?:exit code \S+|timed out after \d+ s|aborted)$/u, '')
   const started = live?.startedAt ?? props.block.time
   const meta = running
     ? <span className={css.shine}>running · {Math.max(0, Math.round((now - started) / 1000))}s / {timeout}s</span>
-    : [exit === null ? null : exit[1] !== undefined ? (exit[1] === '0' ? 'exit 0' : `exit ${exit[1]}`) : exit[0], duration(props)].filter(Boolean).join(' · ')
+    : [skippedByUser ? 'skipped' : exit === null ? null : exit[1] !== undefined ? (exit[1] === '0' ? 'exit 0' : `exit ${exit[1]}`) : exit[0], duration(props)].filter(Boolean).join(' · ')
   return (
     <ToolRowShell
       {...props}
+      what={command}
       name="shell"
       open={running}
       summary={command}
@@ -364,7 +407,7 @@ export function TodoToolRow(props: ToolProps) {
   )
 }
 
-/** Compact row for `list`, `fetch`, `subagent`, and `ask_user` tool calls. */
+/** Compact row for `list`, `fetch`, `subagent`, `ask_user` and `new_session` tool calls. */
 export function ExtraToolRow(props: ToolProps) {
   const summary = props.toolName === 'list'
     ? (arg(props, 'path') || '.')
@@ -372,20 +415,29 @@ export function ExtraToolRow(props: ToolProps) {
       ? arg(props, 'url')
       : props.toolName === 'subagent'
         ? arg(props, 'task')
-        : props.toolName === 'ask_user'
-          ? 'questions'
-          : 'checklist'
+        : props.toolName === 'new_session'
+          ? arg(props, 'title')
+          : props.toolName === 'ask_user'
+            ? 'questions'
+            : 'checklist'
   const text = resultText(props)
+  const running = props.phase !== 'result'
+  // A sub-agent streams its steps (step n, tool calls, compactions) while it runs.
+  const live = useLive(props.desk, props.sessionId, props.callId, running && props.toolName === 'subagent')
   const meta = props.phase === 'result'
     ? [props.block.isError ? 'failed' : 'done', duration(props)].filter(Boolean).join(' · ')
-    : undefined
+    : props.toolName === 'subagent' ? <span className={css.shine}>working</span> : undefined
+  const body = props.phase === 'result'
+    ? (text !== '' ? <pre className={css.toolOut}>{text}</pre> : undefined)
+    : live !== null && live.text !== '' ? <pre className={css.termOut}>{live.text.replace(/\n+$/u, '')}</pre> : undefined
   return (
     <ToolRowShell
       {...props}
-      name={props.toolName}
+      name={props.toolName === 'new_session' ? 'sub-session' : props.toolName}
+      {...props.toolName === 'subagent' && running ? { open: true } : {}}
       summary={summary}
       meta={meta}
-      body={props.phase === 'result' && text !== '' ? <pre className={css.toolOut}>{text}</pre> : undefined}
+      body={body}
     />
   )
 }
@@ -530,15 +582,15 @@ export function ModelMenuToggles({ panels, desk, sessionId }: InjectFace<ChatInj
         }}
       >
         <span>Task list</span>
-        <span className={css.modelOptPill} data-on="true">{info.todoPlacement === 'sidebar' ? 'Sidebar' : 'Inline'}</span>
+        <span className={css.modelOptPill} data-on="true">{info.todoPlacement === 'sidebar' ? 'Inspector' : 'Card'}</span>
       </button>
     </>
   )
 }
 
 /**
- * Claude-Desktop-style collapsible progress checkpoints card, shown either inline above the composer
- * or in the right-sidebar Inspector depending on the user's `todoPlacement` setting.
+ * Claude-Desktop-style collapsible progress checkpoints card, shown either as its own card above the
+ * composer or inside the inline Inspector, depending on the user's `todoPlacement` setting.
  * @param props - session, panel data, desk, and target slot placement.
  * @returns the checkpoint card when active for this placement, else nothing.
  */
@@ -551,7 +603,7 @@ export function TodoCheckpoints({
   const { data } = useSessionData(panels, sessionId)
   const info = useCell(desk.engine(data?.workdir?.workdir ?? null, true))
   const [open, setOpen] = useState(true)
-  const activePlacement = info?.todoPlacement ?? 'inline'
+  const activePlacement = info?.todoPlacement ?? 'sidebar'
   const todos = data?.todos ?? []
   if (activePlacement !== placement || todos.length === 0) return null
   const done = todos.filter(item => item.status === 'done').length

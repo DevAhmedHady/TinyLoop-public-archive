@@ -37,6 +37,12 @@ Verified at upstream commit `5cbf6b8d`. Open the package named here, then search
 | Repeat-call guard | `packages/guard/repeat-tool-reminder` |
 | Tool catalog (all tools, 123 KB) | `docs/tool-catalog.md` — search it, never read it whole |
 | Config catalog | `docs/config-catalog.md` — search it |
+| Session origins, creating sessions from the Host | dsh origins are only `subagent` / `side` / `rewind`, and `side` is made only by fork (copies history). A fresh linked chat is `ctx.get('sessionController').create({workspaceId or cwd, agentPreset})` + `ctx.get('agents').get(id).followup(...)`; TinyLoop example: `packages/tinyloop/agent-tinyloop/src/session-ops.ts` |
+| Pi's compaction (the reference TinyLoop follows) | `node_modules/.pnpm/@earendil-works+pi-coding-a_*/node_modules/@earendil-works/pi-coding-agent/dist/core/compaction/{compaction,utils}.js`; TinyLoop's port: `packages/tinyloop/cli/src/compaction.ts` |
+
+## TinyLoop runtime data (desktop)
+
+`~/.dsh/tinyloop` (`<DSH_HOME>/tinyloop`): `policy.json` (thinking, subagents, todoPlacement, limits), `subsessions.json` (parent links), `runs/<sessionId>/` with `transcript.jsonl`, `requests/`, `context.json` (context meter the ring reads) and `subagent-<label>.jsonl`.
 
 ## Measurement sources
 

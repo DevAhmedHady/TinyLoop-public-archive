@@ -102,7 +102,7 @@ Pick only when the developer asks.
 | ID | Task | Status | Notes |
 |---|---|---|---|
 | T5.1 | Opt-in AGENTS.md loading, capped at 2,000 characters | done | 2026-12-14: `--agents-md` / `agentsMd`, 2,000-char cap, appended to the first user message |
-| T5.2 | Compaction for chat mode (§3.2 rule 4) | todo | Not started (optional) |
+| T5.2 | Compaction for chat mode (§3.2 rule 4) | done | 2026-12-15: Pi-style separate summary request (`cli/src/compaction.ts`), auto before a request past window − 16,384, overflow retry; desktop context ring compacts on click. CLI 81/81. Not yet checked on NInfer |
 | T5.3 | `apply_patch` tool (copy `packages/fs/fs-patch`) | todo | Not started (optional; decide after T3.3) |
 | T5.4 | MCP at startup | todo | Not started (optional) |
 | T5.5 | Anthropic route (§5.4) | todo | Not started (optional) |

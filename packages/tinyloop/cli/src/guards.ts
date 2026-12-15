@@ -53,6 +53,16 @@ export class ProgressGuard {
     return true;
   }
 
+  /**
+   * A read-only call (read, grep, glob, list, fetch) not seen before is
+   * progress too: research reads new things without changing files.
+   */
+  noteCall(key: string): boolean {
+    if (this.commands.has(key)) return false;
+    this.commands.add(key);
+    return true;
+  }
+
   /** Call once per turn with whether it made progress; true means stuck. */
   endTurn(progress: boolean): boolean {
     this.idleTurns = progress ? 0 : this.idleTurns + 1;

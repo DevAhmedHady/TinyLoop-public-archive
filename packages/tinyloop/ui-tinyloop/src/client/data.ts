@@ -10,7 +10,7 @@ import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-client-ui-tinyloop/remote'
 import type {
   TinyLoopLocalServer, TinyLoopOverview, TinyLoopProjectFile, TinyLoopProjectPatch,
-  TinyLoopProjects, TinyLoopRequest, TinyLoopSession, TinyLoopWorkHours,
+  TinyLoopProjects, TinyLoopRequest, TinyLoopSession, TinyLoopSkipKind, TinyLoopWorkHours,
 } from '../types.ts'
 
 /** A value that panels can watch. */
@@ -109,6 +109,31 @@ export class Panels {
     entry.cell.set({ data: data ?? null, requests: requests ?? [], error: data === undefined ? 'unavailable' : null })
   }
 
+  /**
+   * Compact a session's context now, then refresh its data.
+   * @returns the line to show, or null when the Host could not be reached.
+   */
+  async compact(id: string): Promise<{ ok: boolean; queued: boolean; text: string } | null> {
+    const result = await this.call(() => this.ctx.remote.tinyloopPanels.compact(id))
+    void this.loadSession(id, null)
+    return result ?? null
+  }
+
+  /**
+   * Start a sub-session from a chat.
+   * @returns the new session id, or an error message.
+   */
+  async startSubSession(id: string, title: string, task: string): Promise<{ id: string } | { error: string }> {
+    try {
+      const result = await this.ctx.remote.tinyloopPanels.startSubSession(id, title, task)
+      if (!result.ok) return { error: result.error.message }
+      void this.loadSession(id, null)
+      return { id: result.value }
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+
   /** The cell of one session (created on first use). */
   session(id: string): Cell<SessionCellValue> {
     let entry = this.sessions.get(id)
@@ -137,6 +162,13 @@ export class Panels {
 
   async requestBody(sessionId: string, seq: number): Promise<string | null> {
     return (await this.call(() => this.ctx.remote.tinyloopPanels.requestBody(sessionId, seq))) ?? null
+  }
+
+  /** Skip a tool call from its row (cancel, mark, or tell the agent to move on). */
+  async skipCall(sessionId: string, callId: string, kind: TinyLoopSkipKind, what: string): Promise<string> {
+    const result = await this.call(() => this.ctx.remote.tinyloopPanels.skipCall(sessionId, callId, kind, what))
+    this.refresh(sessionId)
+    return result?.text ?? 'Could not skip it.'
   }
 
   async diff(sessionId: string, path: string): Promise<string> {

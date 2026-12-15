@@ -126,6 +126,42 @@ extern "C" __declspec(dllexport) int __cdecl InstallerFindProcess(LPCWSTR execut
     return result;
 }
 
+// Ends every process whose image lives under the installation directory (the app, its renderers and helpers),
+// so an update can replace the folder. Returns how many were ended, or -1 when the process list is unreadable.
+extern "C" __declspec(dllexport) int __cdecl InstallerStopProcesses(LPCWSTR directory) {
+    WCHAR folder[32768];
+    DWORD length = GetLongPathNameW(directory, folder, ARRAYSIZE(folder) - 1);
+    if (length == 0 || length >= ARRAYSIZE(folder) - 1) {
+        if (wcslen(directory) >= ARRAYSIZE(folder) - 1) return -1;
+        wcscpy_s(folder, directory);
+        length = static_cast<DWORD>(wcslen(folder));
+    }
+    if (length < 4) return -1;
+    if (folder[length - 1] != L'\\') { folder[length] = L'\\'; folder[length + 1] = 0; ++length; }
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return -1;
+    PROCESSENTRY32W entry = {};
+    entry.dwSize = sizeof(entry);
+    const DWORD self = GetCurrentProcessId();
+    int stopped = 0;
+    for (BOOL present = Process32FirstW(snapshot, &entry); present; present = Process32NextW(snapshot, &entry)) {
+        if (entry.th32ProcessID == self || entry.th32ProcessID == 0) continue;
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | SYNCHRONIZE, FALSE, entry.th32ProcessID);
+        if (!process) continue;
+        WCHAR path[32768];
+        DWORD count = ARRAYSIZE(path);
+        if (QueryFullProcessImageNameW(process, 0, path, &count) && count > length && _wcsnicmp(path, folder, length) == 0) {
+            if (TerminateProcess(process, 1)) {
+                WaitForSingleObject(process, 5000);
+                ++stopped;
+            }
+        }
+        CloseHandle(process);
+    }
+    CloseHandle(snapshot);
+    return stopped;
+}
+
 struct ProgressPage {
     InstallProgress progress{GetTickCount64()};
     bool dark;

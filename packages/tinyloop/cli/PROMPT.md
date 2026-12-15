@@ -4,9 +4,9 @@ Generated from `src/prefix.ts` by `npm run prompt-md`; do not edit by hand. A un
 
 Prefix SHA-256 (tools JSON + newline + system message JSON, the same formula as `bench/proxy/analyze.mjs`):
 
-`60a8f428ae842f3fa26176d7a29e5919b262245299912123e6425d87873c2914`
+`dd926a9e0dcc10e154e0ef385854e6fb0377c89503d6221be0df9e773bcfa72f`
 
-Size: system message 734 characters, tools 3846 characters.
+Size: system message 734 characters, tools 4409 characters.
 
 ## Measured tokens
 
@@ -75,20 +75,24 @@ Rules:
 {"type":"function","function":{"name":"ask_user","description":"Ask the user interactive multiple-choice questions with clickable options instead of listing numbered options in prose.","parameters":{"type":"object","properties":{"questions":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"question":{"type":"string"},"header":{"type":"string"},"options":{"type":"array","items":{"type":"object","properties":{"label":{"type":"string"},"description":{"type":"string"}},"required":["label"]}},"multi_select":{"type":"boolean"}},"required":["id","question"]}}},"required":["questions"]}}}
 ```
 
+```json
+{"type":"function","function":{"name":"new_session","description":"Start a separate chat (sub-session) in this folder that works on its own task while this chat continues. Use when the user asks for a sub-session, or to execute a plan or a large independent piece of work. The brief must be self-contained: goal, files, steps, how to verify.","parameters":{"type":"object","properties":{"title":{"type":"string","description":"Short title, 3-6 words"},"task":{"type":"string","description":"Self-contained brief for the new chat"}},"required":["title","task"]}}}
+```
+
 ## Other operating systems and shells
 
 The prompt above is the one for Windows with Windows PowerShell (`shell: powershell`, the Windows default). With another OS or `shell` setting, exactly two strings change: in the first line of the system prompt, "on Windows" names the OS and "runs PowerShell" names the shell; in the shell tool, "Run a PowerShell command" names the shell. Everything else is the same bytes. Each pair has its own fixed prefix:
 
 | OS | shell setting | shell named in the prompt | Prefix SHA-256 |
 |---|---|---|---|
-| Windows | pwsh | PowerShell 7 | `ba9c25e101bbc26c4c74b1afe33f3c9700c1d6111bbff817404480072f0317b1` |
-| Windows | bash | bash (Git Bash) | `17cc6634dff3ea93505d4ce20b2b9122032efcdb6934a3dece1550d452c32f2f` |
-| Windows | sh | POSIX sh | `e5e804d156be472ae64744c1f4c13a50893a0457d0b2b287b32b8d6156081871` |
-| Linux | powershell | PowerShell | `c94e32eec269105fd0166d35dcf3628c4147bc0869bdb111aab3d5806cbf6e22` |
-| Linux | pwsh | PowerShell 7 | `0442102ac3ae4391e1df817da64198077df29ba5c19b1e8cfced9c99b7d341f5` |
-| Linux | bash | bash | `d0131a7e649da1f3018d3ee1c47fa01e98d30560c0ff679173e4a48485995c83` |
-| Linux | sh | POSIX sh | `33fede2a4ab27408549bc8a6055176aa99a8b9323c7a58c7fe5577c0ced13fb7` |
-| macOS | powershell | PowerShell | `31faa4ae93bd6c83297f3924cf63d10fbf0c7edd3e3e0a4d45c1518a1cbb4d90` |
-| macOS | pwsh | PowerShell 7 | `b9111c87b1c3bb1e035e4882a16a626aa40c3f037055de9112245ed8ddaa894d` |
-| macOS | bash | bash | `b10432dd8556a4e553a237c31a5d452aef102a3449f7621161644808c5228312` |
-| macOS | sh | POSIX sh | `3a015dadb69a697ae29c178e2ecf8dd14ee93758adb0ae4d5865375f3bcbc7be` |
+| Windows | pwsh | PowerShell 7 | `7759435f381b39a558b28e64321fe30e7a8c078f763b24f9ce591d39735b0446` |
+| Windows | bash | bash (Git Bash) | `baa06517531afeff9872effc0b14371afc0b117936a19a58f801aee2494b72ad` |
+| Windows | sh | POSIX sh | `9d35d861e2409602b2bf11c8ab6536166919e841bc82a225911c74dcc347b55a` |
+| Linux | powershell | PowerShell | `7f5c84af923246e603837a1c0e68c3e6ad5f16f8d98e57488b395607864dd6be` |
+| Linux | pwsh | PowerShell 7 | `fe33bb3330b8678fbb74d883abbc4e4a825586721ce385727e8634595e9d1c96` |
+| Linux | bash | bash | `16bf00e2a29725300349dab6011d7959227ab0c153f29be331d3883c493a6294` |
+| Linux | sh | POSIX sh | `0cf98938b5d0d57b46b9e402040a825969f3ade32f948ca5f8ef536d13adef68` |
+| macOS | powershell | PowerShell | `fbefc1ae407d36c420f9cb25511be665cb1eb8bbe94856ddbe86d1564912d900` |
+| macOS | pwsh | PowerShell 7 | `490b480e3d6decac42af091f699fbcad125115bf855ba517b8d78958819f4b19` |
+| macOS | bash | bash | `4add99fd93545788c101c4ff88454c889fb264f179e7ff2be2ca5b0f8fe4c773` |
+| macOS | sh | POSIX sh | `b41fd64020b522c7344ae952b4bb6cf4c5b62307b6a1b10014439a86fe1ec4c3` |

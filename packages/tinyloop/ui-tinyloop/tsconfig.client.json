@@ -36,6 +36,9 @@
       "path": "../../client/ui-session"
     },
     {
+      "path": "../../client/ui-session-panel"
+    },
+    {
       "path": "../../client/ui-settings/tsconfig.client.json"
     },
     {

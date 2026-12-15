@@ -130,7 +130,7 @@ export function ToolsPage({ desk }: Props) {
                   void desk.saveTodoPlacement(next).finally(() => { setBusy(false) })
                 }}
               >
-                {info.todoPlacement === 'sidebar' ? 'Right sidebar' : 'Inline in chat'}
+                {info.todoPlacement === 'sidebar' ? 'In the Inspector' : 'Own card above the composer'}
               </button>,
             ],
           ]} />
@@ -213,9 +213,9 @@ export function LimitsPage({ desk }: Props) {
         <>
           <h3 className={css.groupHead}>CHAT (EACH MESSAGE)</h3>
           <Rows rows={[
-            ['Model requests', String(info.limits.maxTurns)],
+            ['Model requests', info.limits.maxTurns > 0 ? String(info.limits.maxTurns) : 'no cap (loop guards stop real loops)'],
             ['Token budget', `${tokens(info.limits.tokenBudget)} per request (prompt + output)`],
-            ['Auto-compact', `${info.autoCompact ? 'on' : 'off'} · summarizes at 80% of token budget (/autocompact)`],
+            ['Auto-compact', `${info.autoCompact ? 'on' : 'off'} · Pi-style: summarizes when context is within 16K tokens of the window, keeps the last 20K verbatim (/autocompact)`],
             ['Wall clock', `${Math.round(info.limits.wallClockS / 60)} min`],
             ['Repeats', 'stops after 5 identical calls, or 6 rewordings of one command'],
           ]} />

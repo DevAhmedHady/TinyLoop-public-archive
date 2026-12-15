@@ -70,7 +70,7 @@ describe('Desk', () => {
   it('reports the engine facts without changing the prefix', () => {
     const info = desk().engineInfo(null)
     expect(info.tools.map(tool => tool.name)).toEqual([
-      'read', 'write', 'edit', 'grep', 'glob', 'shell', 'list', 'fetch', 'todo', 'subagent', 'ask_user',
+      'read', 'write', 'edit', 'grep', 'glob', 'shell', 'list', 'fetch', 'todo', 'subagent', 'ask_user', 'new_session',
     ])
     expect(info).toMatchObject({ thinking: 'on', mode: 'agent', subagents: false, autoCompact: true, configSource: 'defaults', limits })
     if (process.platform === 'win32') expect(info.prefix).toBe(PREFIX_SHA256)

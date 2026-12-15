@@ -207,6 +207,54 @@ export class Conversation {
   }
 }
 
+/**
+ * One standalone request outside the conversation: its own system prompt, one
+ * user message, no tools and thinking off (Pi's summarization call). Used for
+ * compaction summaries so the model cannot continue the task or call a tool,
+ * and so the request does not need to fit the whole conversation.
+ */
+export async function completeStandalone(
+  config: Config,
+  system: string,
+  user: string,
+  signal: AbortSignal,
+  fetchImpl: FetchLike = fetch as unknown as FetchLike,
+  options: ConversationOptions = {},
+): Promise<AssistantTurn> {
+  const parts: string[] = [
+    `"model":${JSON.stringify(config.model)}`,
+    '"stream":true',
+  ];
+  if (config.streamUsage) parts.push('"stream_options":{"include_usage":true}');
+  parts.push('"temperature":0.3');
+  parts.push(`"max_tokens":${JSON.stringify(config.max_tokens)}`);
+  if (config.thinkingField === 'chat_template_kwargs') parts.push('"chat_template_kwargs":{"enable_thinking":false}');
+  else if (config.thinkingField === 'enable_thinking') parts.push('"enable_thinking":false');
+  const messages = JSON.stringify([{ role: 'system', content: system }, { role: 'user', content: user }]);
+  const body = `{${parts.join(',')},"messages":${messages}}`;
+  const headers: Record<string, string> = { ...options.headers, 'content-type': 'application/json', accept: 'text/event-stream' };
+  if (options.apiKey) headers['authorization'] = `Bearer ${options.apiKey}`;
+  const url = `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+  const started = Date.now();
+  const waits = [1000, 2000, 4000];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetchImpl(url, { method: 'POST', headers, body, signal });
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        throw new ModelError(`HTTP ${res.status}: ${text.slice(0, 500)}`, res.status);
+      }
+      return await readResponse(res, started, Buffer.byteLength(body));
+    } catch (err) {
+      if (err instanceof ModelError || signal.aborted || !isConnectionError(err) || attempt >= waits.length) {
+        if (err instanceof ModelError || signal.aborted) throw err;
+        throw new ModelError(`request failed: ${describe(err)}`);
+      }
+      await new Promise((r) => setTimeout(r, waits[attempt]));
+    }
+  }
+}
+
 function describe(err: unknown): string {
   if (err instanceof Error) {
     const cause = (err as { cause?: unknown }).cause;

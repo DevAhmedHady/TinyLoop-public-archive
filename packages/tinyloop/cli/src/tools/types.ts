@@ -36,6 +36,8 @@ export interface ToolContext {
   todos?: TodoItem[];
   /** Delegate a focused sub-task to an isolated child session when sub-agents are enabled. */
   runSubagent?: (task: string, readonly: boolean) => Promise<string>;
+  /** Start a separate chat (sub-session) with a brief; returns a line describing it. Absent in the CLI. */
+  startSession?: (title: string, task: string) => Promise<string>;
   /** Ask the user interactive multiple-choice questions and wait for answers. */
   askUser?: (questions: readonly AskUserQuestion[], signal: AbortSignal) => Promise<AskUserAnswer[]>;
 }

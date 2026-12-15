@@ -490,3 +490,9 @@
 .titleButton { display: block; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; font-weight: 700; text-align: left; cursor: text; }
 .titleButton:hover { text-decoration: underline dotted; }
 .chip { padding: 1px 8px; border-radius: 999px; background: var(--tl-card-strong); color: var(--tl-text-2); font-size: 11px; white-space: nowrap; }
+
+.subLink {
+  display: block; width: 100%; padding: 4px 0; border: 0; background: transparent; text-align: left;
+  color: var(--tl-link); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.subLink:hover { text-decoration: underline; }

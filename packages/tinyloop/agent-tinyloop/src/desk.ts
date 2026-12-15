@@ -86,7 +86,7 @@ export interface BlockedPolicy {
   readonly mode?: ChatMode
   /** Whether the optional `subagent` delegation tool is enabled. */
   readonly subagents?: boolean
-  /** Whether auto-compaction at 80% token budget is enabled (defaults to true). */
+  /** Whether Pi-style auto-compaction is enabled (defaults to true). */
   readonly autoCompact?: boolean
   /** Where session task checkpoints appear (`inline` or `sidebar`). */
   readonly todoPlacement?: TodoPlacement
@@ -471,7 +471,7 @@ export class Desk {
       mode: saved.mode ?? 'agent',
       subagents: saved.subagents ?? false,
       autoCompact: saved.autoCompact ?? true,
-      todoPlacement: saved.todoPlacement ?? 'inline',
+      todoPlacement: saved.todoPlacement ?? 'sidebar',
       configSource,
       tools,
       blocked: [...builtIn.filter(rule => rule.enabled).map(rule => rule.name), ...extra],

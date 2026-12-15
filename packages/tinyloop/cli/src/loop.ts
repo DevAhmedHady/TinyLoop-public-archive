@@ -2,6 +2,7 @@
  * One conversation under limits (plan §3.2, §5.3; TaskPlans/M1.md T1.6 and
  * M4.md T4.1, T4.2). Harness notes are always user-role messages.
  */
+import path from 'node:path';
 import type { Config } from './config.js';
 import { callKey, NearRepeatGuard, ProgressGuard, REPEAT_WARNING, RepeatGuard } from './guards.js';
 import { prefixFor, TOOL_NAMES, type Prefix, type ToolName } from './prefix.js';
@@ -12,34 +13,39 @@ import { TOOL_SIGNATURES, TOOLS } from './tools/index.js';
 import { PathError } from './tools/paths.js';
 import { ToolArgError, type AskUserAnswer, type AskUserQuestion, type TodoItem, type ToolContext, type ToolResult } from './tools/types.js';
 import { Transcript } from './transcript.js';
+import { compactHistory, DEFAULT_KEEP_RECENT_TOKENS, DEFAULT_RESERVE_TOKENS, estimateAll, estimateTokens } from './compaction.js';
+export { CompactionError } from './compaction.js';
 
 export const MAX_CALLS_PER_TURN = 4;
-/** Trigger auto-compaction when context reaches this fraction of `limits.tokenBudget` (fallback when reserveTokens unset). */
-export const AUTO_COMPACT_RATIO = 0.8;
-/** Minimum stored messages before auto-compaction will run (avoids compacting a single turn). */
-export const MIN_COMPACT_MESSAGES = 6;
-/** Maximum automatic compactions allowed in a single `runTurns` call. */
-export const MAX_COMPACTIONS_PER_RUN = 20;
-/** Conservative chars-per-token divisor for pre-send context estimation. */
-const ESTIMATE_CHARS_PER_TOKEN = 3.5;
+/** Last line of a call the user skipped (the UI matches it). */
+export const SKIPPED_TEXT = 'skipped by the user: do not run this again; continue the task another way or ask the user.';
+/** Sub-agent limits: generous, since a local model needs many small steps. */
+export const SUBAGENT_MAX_TURNS = 60;
+export const SUBAGENT_WALL_CLOCK_S = 1200;
+/** Minimum stored messages before automatic compaction runs. */
+export const MIN_COMPACT_MESSAGES = 4;
+/** Maximum automatic compactions in one `runTurns` call (a runaway safety net, not a budget). */
+export const MAX_COMPACTIONS_PER_RUN = 50;
 /** Pattern matching server errors caused by exceeding the model's context window. */
-const OVERFLOW_RE = /context.{0,24}(length|window|size|limit|exceed)|too many tokens|maximum context|n_ctx|kv.?cache/i;
+const OVERFLOW_RE = /context.{0,24}(length|window|size|limit|exceed)|too many tokens|maximum context|n_ctx|kv.?cache|prompt is too long|exceeds? the (available|maximum)|too long for/i;
 
 export type LoopResult = 'final' | 'max_turns' | 'budget_exceeded' | 'timeout' | 'model_error' | 'stuck' | 'aborted';
 /** Copilot-style chat mode: `agent` (full tools), `plan` (read-only planning), `ask` (read-only Q&A). */
 export type ChatMode = 'agent' | 'plan' | 'ask';
 
 export interface Limits {
+  /** Model requests per user message; 0 or less means no cap (Pi has none). */
   maxTurns: number;
+  /** Largest context to use, in tokens; the model's window caps it further. */
   tokenBudget: number;
   wallClockS: number;
-  /** Automatically compact history using Pi-style reserveTokens / keepRecentTokens; defaults to `true`. */
+  /** Automatically compact history (Pi-style); defaults to `true`. */
   autoCompact?: boolean;
   /** Active model's context window in tokens (from server or config); defaults to `tokenBudget`. */
   contextWindow?: number;
-  /** Safety buffer left at the top of `contextWindow` before compacting (Pi `reserveTokens`). */
+  /** Headroom left below the window before compacting (Pi `reserveTokens`, default 16,384). */
   reserveTokens?: number;
-  /** Token budget of recent messages kept verbatim after compaction (Pi `keepRecentTokens`). */
+  /** Recent tokens kept verbatim after compaction (Pi `keepRecentTokens`, default 20,000). */
   keepRecentTokens?: number;
 }
 
@@ -49,6 +55,17 @@ export interface Totals {
   completion: number;
   /** prompt + completion of the latest request: the conversation's size. */
   lastContext: number;
+}
+
+/** What one compaction did. */
+export interface CompactInfo {
+  reason: 'threshold' | 'overflow' | 'manual';
+  beforeMessages: number;
+  beforeTokens: number;
+  afterTokens: number;
+  summarized: number;
+  kept: number;
+  summary: string;
 }
 
 export interface LoopEvents {
@@ -61,11 +78,17 @@ export interface LoopEvents {
   /** The loop added a harness note as a user message (cut-off, empty reply, text-fallback results). */
   onNote?(text: string): void;
   onText?(text: string): void;
-  /** A tool call finished; `text` is what the model sees (capped, `error: ` prefixed on failure). */
   /** Live output of a running shell call (display only; not sent to the model). */
   onToolOutput?(call: RawToolCall, text: string): void;
+  /** A tool call finished; `text` is what the model sees (capped, `error: ` prefixed on failure). */
   onToolCall?(name: string, args: Record<string, unknown> | null, result: ToolResult, call: RawToolCall, index: number, text: string): void;
   onTurn?(turn: AssistantTurn): void;
+  /** Compaction is starting (the UI can show it). */
+  onCompactStart?(reason: CompactInfo['reason']): void;
+  /** History was compacted; the caller should persist the new snapshot. */
+  onCompact?(info: CompactInfo): void;
+  /** Polled before each request: true asks for a compaction now (the user clicked Compact mid-run). */
+  compactRequested?(): boolean;
 }
 
 export interface Session {
@@ -79,10 +102,15 @@ export interface Session {
   mode: ChatMode;
   subagents: boolean;
   askUser?: (questions: readonly AskUserQuestion[], signal: AbortSignal) => Promise<AskUserAnswer[]>;
+  startSession?: (title: string, task: string) => Promise<string>;
   fetchImpl?: FetchLike;
   connection?: ConversationOptions;
   turns: number;
   totals: Totals;
+  /** Stored message count when `totals.lastContext` was measured (Pi: usage + trailing estimate). */
+  usageAt: number;
+  /** The tool call running now, so the user can skip it (skipCall). */
+  current?: { id: string; controller: AbortController; skipped: boolean } | undefined;
   result: LoopResult | null;
   finalText: string;
   error?: string;
@@ -109,20 +137,13 @@ export interface StartOptions {
   subagents?: boolean;
   /** Interactive question handler powering `ask_user`. */
   askUser?: (questions: readonly AskUserQuestion[], signal: AbortSignal) => Promise<AskUserAnswer[]>;
+  /** Sub-session starter powering `new_session` (desktop app only). */
+  startSession?: (title: string, task: string) => Promise<string>;
 }
 
 export const NOTE_CUT_OFF =
   'Your tool call was cut off. Repeat it in smaller pieces; for a large write, write part of the file and add the rest with edit.';
 export const NOTE_EMPTY = 'Continue with the task, or give your final summary.';
-export const NOTE_COMPACT_PROMPT =
-  'Summarize the older conversation history into a concise, structured handoff so work continues seamlessly without re-reading files.\n'
-  + 'Use these exact sections:\n'
-  + '## Goal\n'
-  + '## Progress (Done & In Progress)\n'
-  + '## Key Decisions & Findings\n'
-  + '## Files Read or Modified (exact paths)\n'
-  + '## Next Steps\n'
-  + 'If a previous summary is present, merge its still-relevant facts into this updated summary. Do not call any tools; reply with the summary only.';
 
 export function createSession(opts: StartOptions): Session {
   return {
@@ -136,10 +157,12 @@ export function createSession(opts: StartOptions): Session {
     mode: opts.mode ?? 'agent',
     subagents: opts.subagents ?? false,
     ...(opts.askUser ? { askUser: opts.askUser } : {}),
+    ...(opts.startSession ? { startSession: opts.startSession } : {}),
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
     ...(opts.connection ? { connection: opts.connection } : {}),
     turns: 0,
     totals: { prompt: 0, cached: 0, completion: 0, lastContext: 0 },
+    usageAt: 0,
     result: null,
     finalText: '',
     repeat: new RepeatGuard(),
@@ -166,28 +189,57 @@ export async function runTurns(
   s.conversation.addUser(userMessage);
   s.result = null;
   s.finalText = '';
+  delete s.error;
   const deadline = Date.now() + limits.wallClockS * 1000;
   const startTurns = s.turns;
   const wall = AbortSignal.timeout(Math.max(1, limits.wallClockS * 1000));
   const combined = signal ? AbortSignal.any([signal, wall]) : wall;
   let compactions = 0;
-  let lastCompactTurn = -2;
-  let effectiveMaxTurns = limits.maxTurns;
+  /** Message count right after the last compaction attempt; no retry until history grows. */
+  let attemptedAt = -1;
+  let overflowRetried = false;
+
+  const compactNow = async (reason: CompactInfo['reason'], keep?: number): Promise<'ok' | 'none' | 'failed' | 'stop'> => {
+    attemptedAt = s.conversation.messageCount;
+    events.onCompactStart?.(reason);
+    try {
+      let info = await compactSession(s, combined, events, undefined, keep ?? keepRecentBudget(limits), reason, effectiveWindow(limits));
+      // Over the window with a tail that keeps everything: keep only the latest step.
+      if (info === null && (reason === 'overflow' || contextTokens(s) > effectiveWindow(limits))) {
+        info = await compactSession(s, combined, events, undefined, 0, reason, effectiveWindow(limits));
+      }
+      if (signal?.aborted || wall.aborted) return 'stop';
+      if (info === null) return 'none';
+      compactions++;
+      attemptedAt = s.conversation.messageCount;
+      return 'ok';
+    } catch (err) {
+      if (signal?.aborted || wall.aborted) return 'stop';
+      const msg = err instanceof Error ? err.message : String(err);
+      s.transcript.write('compact_failed', { turn: s.turns, reason, error: msg });
+      events.onNote?.(`Compaction failed: ${msg}`);
+      s.error = `compaction failed: ${msg}`;
+      return 'failed';
+    }
+  };
 
   while (s.result === null) {
     if (signal?.aborted) return finish(s, 'aborted');
     if (Date.now() >= deadline) return finish(s, 'timeout');
-    if (s.turns - startTurns >= effectiveMaxTurns) return finish(s, 'max_turns');
+    if (limits.maxTurns > 0 && s.turns - startTurns >= limits.maxTurns) return finish(s, 'max_turns');
 
-    if (shouldAutoCompact(s, limits, compactions, lastCompactTurn)) {
-      const ok = await compactConversation(s, limits, combined, events);
-      if (signal?.aborted) return finish(s, 'aborted');
-      if (wall.aborted) return finish(s, 'timeout');
-      if (ok) {
-        compactions++;
-        lastCompactTurn = s.turns;
-        effectiveMaxTurns = Math.min(limits.maxTurns * 2, effectiveMaxTurns + 10);
+    const manual = events.compactRequested?.() === true;
+    const overWindow = contextTokens(s) > effectiveWindow(limits);
+    if (manual || overWindow || shouldAutoCompact(s, limits, compactions, attemptedAt)) {
+      const again = !manual && attemptedAt === s.conversation.messageCount;
+      const r = again || (limits.autoCompact === false && !manual) ? 'none' : await compactNow(manual ? 'manual' : 'threshold');
+      if (r === 'stop') return finish(s, signal?.aborted ? 'aborted' : 'timeout');
+      // Over the hard window and unable to compact: sending would only overflow.
+      if (r !== 'ok' && contextTokens(s) > effectiveWindow(limits)) {
+        s.error ??= `context ${contextTokens(s)} tokens is over the ${effectiveWindow(limits)}-token window and could not be compacted`;
+        return finish(s, 'budget_exceeded');
       }
+      if (r === 'failed') delete s.error;
     }
 
     s.transcript.write('request', { turn: s.turns + 1, prefix: s.conversation.prefix.sha256, messages: s.conversation.messageCount });
@@ -200,27 +252,26 @@ export async function runTurns(
       if (signal?.aborted) return finish(s, 'aborted');
       if (wall.aborted) return finish(s, 'timeout');
       const msg = err instanceof Error ? err.message : String(err);
-      if (limits.autoCompact !== false && compactions < MAX_COMPACTIONS_PER_RUN && s.conversation.messageCount >= 2 && OVERFLOW_RE.test(msg)) {
-        const recovered = await compactConversation(s, { ...limits, keepRecentTokens: 0 }, combined, events);
-        if (signal?.aborted) return finish(s, 'aborted');
-        if (wall.aborted) return finish(s, 'timeout');
-        if (recovered) {
-          compactions++;
-          lastCompactTurn = s.turns;
-          continue;
-        }
+      // Pi: on a context overflow, compact once and retry the request.
+      if (limits.autoCompact !== false && !overflowRetried && OVERFLOW_RE.test(msg)) {
+        overflowRetried = true;
+        const r = await compactNow('overflow', Math.min(keepRecentBudget(limits), Math.floor(effectiveWindow(limits) * 0.15)));
+        if (r === 'stop') return finish(s, signal?.aborted ? 'aborted' : 'timeout');
+        if (r === 'ok') continue;
       }
-      s.error = msg;
+      s.error = s.error === undefined ? msg : `${msg}; ${s.error}`;
       s.transcript.write('error', { error: s.error });
       return finish(s, 'model_error');
     }
     s.turns++;
+    overflowRetried = false;
     events.onTurn?.(turn);
     if (turn.usage) {
       s.totals.prompt += turn.usage.promptTokens;
       s.totals.cached += turn.usage.cachedTokens ?? 0;
       s.totals.completion += turn.usage.completionTokens;
       s.totals.lastContext = turn.usage.promptTokens + turn.usage.completionTokens;
+      s.usageAt = s.conversation.messageCount + 1;
     }
     s.transcript.write('response', {
       turn: s.turns,
@@ -250,7 +301,6 @@ export async function runTurns(
       s.conversation.addAssistant(turn.content, []);
       s.conversation.addUser(NOTE_CUT_OFF);
       events.onNote?.(NOTE_CUT_OFF);
-      if (overBudget(s, limits)) return finish(s, 'budget_exceeded');
       continue;
     }
 
@@ -285,11 +335,29 @@ export async function runTurns(
       if (i >= MAX_CALLS_PER_TURN) {
         result = { text: `at most ${MAX_CALLS_PER_TURN} tool calls per turn; call the rest next turn`, isError: true };
       } else {
-        const r = await executeCall(s, call, label, combined, events.onToolOutput ? (text) => events.onToolOutput?.(call, text) : undefined);
+        // Each call gets its own signal so the user can skip just this call (skipCall) without stopping the turn.
+        const callCtl = new AbortController();
+        const relay = (): void => { callCtl.abort(combined.reason); };
+        if (combined.aborted) callCtl.abort(combined.reason);
+        else combined.addEventListener('abort', relay, { once: true });
+        const current = { id: call.id, controller: callCtl, skipped: false };
+        s.current = current;
+        let r: Awaited<ReturnType<typeof executeCall>>;
+        try {
+          r = await executeCall(s, call, label, callCtl.signal, limits, events.onToolOutput ? (text) => events.onToolOutput?.(call, text) : undefined);
+        } finally {
+          combined.removeEventListener('abort', relay);
+          if (s.current === current) s.current = undefined;
+        }
+        if (current.skipped && !combined.aborted) {
+          const partial = r.result.text.replace(/\n?aborted$/u, '').trimEnd();
+          r = { args: r.args, result: { text: `${partial === '' ? '' : `${partial}\n`}${SKIPPED_TEXT}`, isError: true } };
+        }
         result = r.result;
         parsedArgs = r.args;
         if (parsedArgs) {
-          const verdict = s.repeat.record(callKey(call.name, parsedArgs));
+          const key = callKey(call.name, parsedArgs);
+          const verdict = s.repeat.record(key);
           if (verdict === 'warn') result = { ...result, text: `${result.text}\n${REPEAT_WARNING}` };
           if (verdict === 'fail') {
             stuck = true;
@@ -299,6 +367,8 @@ export async function runTurns(
             progress = true;
             s.nearRepeat.reset();
           }
+          // Reading something new, planning, asking or delegating is progress too.
+          if (!result.isError && call.name !== 'shell' && call.name !== 'write' && call.name !== 'edit' && s.progress.noteCall(key)) progress = true;
           if (call.name === 'shell' && typeof parsedArgs['command'] === 'string') {
             if (s.progress.noteShell(parsedArgs['command'])) progress = true;
             const near = s.nearRepeat.record(parsedArgs['command'], result.text);
@@ -338,181 +408,133 @@ export async function runTurns(
       return finish(s, 'stuck');
     }
     if (s.progress.endTurn(progress)) {
-      s.error = 'no file change and no new command for 8 turns';
+      s.error = 'no new file change, read or command for 8 turns';
       return finish(s, 'stuck');
-    }
-    if (overBudget(s, limits)) {
-      if (shouldAutoCompact(s, limits, compactions, lastCompactTurn)) {
-        const ok = await compactConversation(s, limits, combined, events);
-        if (signal?.aborted) return finish(s, 'aborted');
-        if (wall.aborted) return finish(s, 'timeout');
-        if (ok) {
-          compactions++;
-          lastCompactTurn = s.turns;
-          effectiveMaxTurns = Math.min(limits.maxTurns * 2, effectiveMaxTurns + 10);
-          continue;
-        }
-      }
-      return finish(s, 'budget_exceeded');
     }
   }
   return s;
 }
 
-function estimatedTokens(s: Session): number {
-  return Math.ceil(Buffer.byteLength(s.conversation.body()) / ESTIMATE_CHARS_PER_TOKEN);
+/** Tokens the system prompt and tools take (estimated once per conversation). */
+function headTokens(s: Session): number {
+  return estimateTokens(s.conversation.prefix.systemMessageJson) + estimateTokens(s.conversation.prefix.toolsJson);
 }
 
-function effectiveWindow(limits: Limits): number {
+/**
+ * Current context size, Pi's way: the last response's usage plus an estimate of
+ * the messages added since; a full estimate when no usage is known (resume,
+ * right after compaction).
+ */
+export function contextTokens(s: Session): number {
+  const snapshot = s.conversation.snapshot();
+  if (s.totals.lastContext > 0 && s.usageAt > 0 && s.usageAt <= snapshot.length) {
+    return s.totals.lastContext + estimateAll(snapshot.slice(s.usageAt));
+  }
+  return headTokens(s) + estimateAll(snapshot);
+}
+
+/** The window compaction works against: the token budget, capped by the model's window. */
+export function effectiveWindow(limits: Limits): number {
   return limits.contextWindow !== undefined && limits.contextWindow > 0
     ? Math.min(limits.tokenBudget, limits.contextWindow)
     : limits.tokenBudget;
 }
 
-function reserveBudget(limits: Limits): number {
+/** Pi's reserveTokens (16,384), at most a quarter of a small window. */
+export function reserveBudget(limits: Limits): number {
   const win = effectiveWindow(limits);
-  if (limits.reserveTokens !== undefined) return Math.min(Math.floor(win * 0.5), Math.max(1024, limits.reserveTokens));
-  return Math.min(16_384, Math.max(2_048, Math.floor(win * (1 - AUTO_COMPACT_RATIO))));
+  return Math.min(Math.floor(win / 4), Math.max(1024, limits.reserveTokens ?? DEFAULT_RESERVE_TOKENS));
 }
 
-function keepRecentBudget(limits: Limits): number {
+/** Pi's keepRecentTokens (20,000), at most 30% of a small window. */
+export function keepRecentBudget(limits: Limits): number {
   const win = effectiveWindow(limits);
-  if (limits.keepRecentTokens !== undefined) return Math.max(0, limits.keepRecentTokens);
-  return Math.min(20_000, Math.max(2_048, Math.floor(win * 0.3)));
+  return Math.min(Math.floor(win * 0.3), Math.max(0, limits.keepRecentTokens ?? DEFAULT_KEEP_RECENT_TOKENS));
 }
 
-function shouldAutoCompact(s: Session, limits: Limits, compactions: number, lastCompactTurn: number): boolean {
+/** Context size at which automatic compaction runs. */
+/**
+ * Skip the tool call running now: it is cancelled and the model is told the user skipped it; the turn goes on.
+ * @param callId - only skip when this call is the running one (omit to skip whatever runs).
+ * @returns whether a call was skipped.
+ */
+export function skipCall(s: Session, callId?: string): boolean {
+  const current = s.current;
+  if (current === undefined || (callId !== undefined && current.id !== callId) || current.skipped) return false;
+  current.skipped = true;
+  current.controller.abort(new Error('skipped by the user'));
+  return true;
+}
+
+export function compactThreshold(limits: Limits): number {
+  return effectiveWindow(limits) - reserveBudget(limits);
+}
+
+function shouldAutoCompact(s: Session, limits: Limits, compactions: number, attemptedAt: number): boolean {
   if (limits.autoCompact === false) return false;
   if (compactions >= MAX_COMPACTIONS_PER_RUN) return false;
-  if (s.turns - lastCompactTurn < 2) return false;
   if (s.conversation.messageCount < MIN_COMPACT_MESSAGES) return false;
-  const threshold = effectiveWindow(limits) - reserveBudget(limits);
-  return Math.max(s.totals.lastContext, estimatedTokens(s)) > threshold;
-}
-
-function msgRole(raw: string): string {
-  try {
-    const parsed = JSON.parse(raw) as { role?: unknown };
-    return typeof parsed.role === 'string' ? parsed.role : '';
-  } catch {
-    return '';
-  }
+  if (attemptedAt === s.conversation.messageCount) return false;
+  return contextTokens(s) > compactThreshold(limits);
 }
 
 /**
- * Pi-style cut point: walk backward from the newest message, keeping atomic turn
- * groups (`user` or `assistant` + its `tool` results) within `keepRecentTokens`.
- * Returns the index where the verbatim tail starts (0 means nothing older to cut).
+ * Compact a session's history (Pi's design, see compaction.ts). Also used by
+ * `/compact` and the context ring's Compact action.
+ * @returns what changed, or null when there was nothing older to summarize.
+ * @throws CompactionError when the summary could not be made (history unchanged).
  */
-export function findCompactCutPoint(snapshot: readonly string[], keepRecentTokens: number): number {
-  if (keepRecentTokens <= 0 || snapshot.length <= 2) return snapshot.length;
-  // Group messages into atomic units so a `tool` result is never orphaned from its `assistant` call.
-  const groupStarts: number[] = [];
-  for (let i = 0; i < snapshot.length; i++) {
-    if (msgRole(snapshot[i]!) !== 'tool') groupStarts.push(i);
-  }
-  if (groupStarts.length <= 1) return snapshot.length;
-  let keptTokens = 0;
-  let cutIndex = snapshot.length;
-  const minCutGroup = Math.max(1, Math.floor(groupStarts.length / 2));
-  for (let g = groupStarts.length - 1; g >= minCutGroup; g--) {
-    const start = groupStarts[g]!;
-    const end = g + 1 < groupStarts.length ? groupStarts[g + 1]! : snapshot.length;
-    let groupBytes = 0;
-    for (let i = start; i < end; i++) groupBytes += Buffer.byteLength(snapshot[i]!);
-    const groupTokens = Math.ceil(groupBytes / ESTIMATE_CHARS_PER_TOKEN);
-    if (keptTokens + groupTokens > keepRecentTokens && cutIndex < snapshot.length) break;
-    keptTokens += groupTokens;
-    cutIndex = start;
-  }
-  return cutIndex;
-}
-
-function fallbackSummary(snapshot: readonly string[]): string {
-  const lines: string[] = [];
-  for (const raw of snapshot) {
-    try {
-      const msg = JSON.parse(raw) as { role?: string; content?: unknown; tool_calls?: { function?: { name?: string } }[] };
-      if (msg.role === 'user' && typeof msg.content === 'string') {
-        const trimmed = msg.content.trim().slice(0, 400);
-        if (trimmed !== '') lines.push(`User: ${trimmed}`);
-      } else if (msg.role === 'assistant') {
-        const text = typeof msg.content === 'string' ? msg.content.trim().slice(0, 300) : '';
-        const tools = Array.isArray(msg.tool_calls)
-          ? msg.tool_calls.map((c) => c.function?.name).filter((n): n is string => typeof n === 'string')
-          : [];
-        if (text !== '') lines.push(`Assistant: ${text}`);
-        if (tools.length > 0) lines.push(`Assistant called: ${tools.join(', ')}`);
-      }
-    } catch {
-      // Skip malformed entry in fallback summary.
-    }
-  }
-  return lines.slice(-12).join('\n') || 'Continue with the current task.';
-}
-
-/** Compact a session's conversation history using Pi-style keepRecentTokens + structured handoff summary. */
 export async function compactSession(
   s: Session,
   signal: AbortSignal,
   events: LoopEvents = {},
   focus?: string,
-  keepRecentTokens = 0,
-): Promise<{ beforeMessages: number; beforeTokens: number; afterTokens: number; summary: string } | null> {
+  keepRecentTokens = DEFAULT_KEEP_RECENT_TOKENS,
+  reason: CompactInfo['reason'] = 'manual',
+  window = 0,
+): Promise<CompactInfo | null> {
   const beforeMessages = s.conversation.messageCount;
   if (beforeMessages === 0) return null;
-  const beforeTokens = Math.max(s.totals.lastContext, estimatedTokens(s));
-  const snapshot = s.conversation.snapshot();
-  const cut = findCompactCutPoint(snapshot, keepRecentTokens);
-  const older = cut > 0 ? snapshot.slice(0, cut) : snapshot;
-  const tail = cut > 0 && cut < snapshot.length ? snapshot.slice(cut) : [];
-
-  let summary = '';
-  const todoBlock = s.todos.length > 0
-    ? `\nCurrent task checklist:\n${s.todos.map((t) => `- [${t.status}] ${t.title}`).join('\n')}`
-    : '';
-  const prompt = focus && focus.trim() !== ''
-    ? `${NOTE_COMPACT_PROMPT}${todoBlock}\nFocus especially on: ${focus.trim()}`
-    : `${NOTE_COMPACT_PROMPT}${todoBlock}`;
-  s.conversation.addUser(prompt);
-  try {
-    const turn = await s.conversation.send(signal);
-    if (turn.usage) {
-      s.totals.prompt += turn.usage.promptTokens;
-      s.totals.cached += turn.usage.cachedTokens ?? 0;
-      s.totals.completion += turn.usage.completionTokens;
-    }
-    summary = turn.content.trim();
-  } catch {
-    if (signal.aborted) return null;
-    summary = '';
+  const beforeTokens = contextTokens(s);
+  const maxPromptTokens = Math.max(8_000, (window > 0 ? window : 100_000) - s.config.max_tokens - 2_000);
+  const out = await compactHistory({
+    snapshot: s.conversation.snapshot(),
+    keepRecentTokens,
+    maxPromptTokens,
+    config: s.config,
+    signal,
+    ...(s.fetchImpl ? { fetchImpl: s.fetchImpl } : {}),
+    ...(s.connection ? { connection: s.connection } : {}),
+    ...(focus !== undefined ? { focus } : {}),
+    todos: s.todos,
+  });
+  if (out === null) return null;
+  if (out.usage) {
+    s.totals.prompt += out.usage.promptTokens;
+    s.totals.completion += out.usage.completionTokens;
   }
-  if (summary === '') summary = fallbackSummary(older);
-  const handoff = tail.length > 0
-    ? `[Auto-compacted earlier history]\n\n${summary}\n\n[The most recent ${tail.length} message(s) follow verbatim.]`
-    : `[Auto-compacted conversation summary]\n\n${summary}\n\nContinue with the task from where we left off.`;
-  s.conversation.compact([JSON.stringify({ role: 'user', content: handoff }), ...tail]);
-  s.totals.lastContext = estimatedTokens(s);
+  s.conversation.compact(out.messages);
+  s.totals.lastContext = 0;
+  s.usageAt = 0;
+  // The guards start over on the compacted history.
+  s.repeat = new RepeatGuard();
+  s.nearRepeat = new NearRepeatGuard();
+  s.progress = new ProgressGuard();
+  const afterTokens = contextTokens(s);
+  const info: CompactInfo = { reason, beforeMessages, beforeTokens, afterTokens, summarized: out.summarized, kept: out.kept, summary: out.summary };
   s.transcript.write('compact', {
     turn: s.turns,
+    reason,
     beforeMessages,
-    keptTailMessages: tail.length,
+    summarized: out.summarized,
+    keptTailMessages: out.kept,
     beforeTokens,
-    afterTokens: s.totals.lastContext,
-    summaryChars: summary.length,
+    afterTokens,
+    summaryChars: out.summary.length,
   });
-  events.onNote?.(
-    `Auto-compacted conversation (${beforeMessages} msgs, kept ${tail.length} recent; ~${beforeTokens} → ~${s.totals.lastContext} tokens).`,
-  );
-  return { beforeMessages, beforeTokens, afterTokens: s.totals.lastContext, summary };
-}
-
-async function compactConversation(s: Session, limits: Limits, signal: AbortSignal, events: LoopEvents): Promise<boolean> {
-  return (await compactSession(s, signal, events, undefined, keepRecentBudget(limits))) !== null;
-}
-
-function overBudget(s: Session, limits: Limits): boolean {
-  return s.totals.lastContext > effectiveWindow(limits);
+  events.onNote?.(`Compacted context (${reason}): ${out.summarized} older messages summarized, ${out.kept} kept; ~${beforeTokens} → ~${afterTokens} tokens.`);
+  events.onCompact?.(info);
+  return info;
 }
 
 function finish(s: Session, result: LoopResult): Session {
@@ -526,6 +548,7 @@ async function executeCall(
   call: RawToolCall,
   label: string,
   signal: AbortSignal,
+  limits: Limits,
   onOutput?: (text: string) => void,
 ): Promise<{ result: ToolResult; args: Record<string, unknown> | null }> {
   if (!(TOOL_NAMES as readonly string[]).includes(call.name)) {
@@ -550,7 +573,7 @@ async function executeCall(
           config: s.config,
           workdir: s.workdir,
           runDir: s.runDir,
-          transcriptFile: null,
+          transcriptFile: path.join(s.runDir, `subagent-${label}.jsonl`),
           prefix: s.conversation.prefix,
           mode: childMode,
           subagents: false,
@@ -560,9 +583,21 @@ async function executeCall(
         const prompt = childMode === 'plan'
           ? `[Sub-agent: read-only research]\n${task}\nReturn a concise, factual summary with exact file paths and line numbers.`
           : `[Sub-agent]\n${task}\nComplete this focused task and return a concise summary of what you found or changed.`;
-        await runTurns(child, prompt, { maxTurns: 15, tokenBudget: 40_000, wallClockS: 180 }, signal);
+        const say = (line: string): void => { onOutput?.(`${line}\n`); };
+        say(`sub-agent started (${childMode === 'plan' ? 'read-only' : 'can edit'})`);
+        await runTurns(child, prompt, {
+          maxTurns: SUBAGENT_MAX_TURNS,
+          tokenBudget: effectiveWindow(limits),
+          wallClockS: Math.min(SUBAGENT_WALL_CLOCK_S, limits.wallClockS),
+          ...(limits.autoCompact === undefined ? {} : { autoCompact: limits.autoCompact }),
+        }, signal, {
+          onRequest: (n) => { say(`· step ${n}`); },
+          onToolStart: (c) => { say(`  ${c.name} ${shortArgs(c.arguments)}`); },
+          onCompact: (info) => { say(`  compacted ~${info.beforeTokens} → ~${info.afterTokens} tokens`); },
+        });
+        say(`sub-agent ended: ${child.result ?? 'unknown'} after ${child.turns} steps`);
         if (child.finalText.trim() !== '') return child.finalText.trim();
-        return `Sub-agent ended (${child.result ?? 'unknown'}${child.error ? `: ${child.error}` : ''}).`;
+        return `Sub-agent ended (${child.result ?? 'unknown'}${child.error ? `: ${child.error}` : ''}) after ${child.turns} steps without a final answer.`;
       }
     : undefined;
   const ctx: ToolContext = {
@@ -576,6 +611,7 @@ async function executeCall(
     ...onOutput ? { onOutput } : {},
     ...runSubagent ? { runSubagent } : {},
     ...s.askUser ? { askUser: s.askUser } : {},
+    ...s.startSession ? { startSession: s.startSession } : {},
   };
   try {
     return { result: await TOOLS[name].run(parsed.value, ctx), args: parsed.value };
@@ -586,6 +622,12 @@ async function executeCall(
     if (err instanceof PathError) return { result: { text: err.message, isError: true }, args: parsed.value };
     return { result: { text: `${name} failed: ${err instanceof Error ? err.message : String(err)}`, isError: true }, args: parsed.value };
   }
+}
+
+/** One-line view of tool arguments for progress lines. */
+function shortArgs(raw: string): string {
+  const flat = raw.replace(/\s+/gu, ' ').trim();
+  return flat.length > 120 ? `${flat.slice(0, 117)}...` : flat;
 }
 
 export { ModelError };

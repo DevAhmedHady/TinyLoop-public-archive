@@ -17,7 +17,7 @@ import { useCell, useSessionData, type Panels } from './data.ts'
 import { samePath, useSource, type DeskData } from './desk.ts'
 import { clock, since, tildePath } from './format.ts'
 import type { SessionRow, Source, WorkspaceListSnapshot } from './Projects.tsx'
-import type { ChatTabs } from './tabs.ts'
+import type { ChatTabs } from './tab-state.ts'
 import { TABS_PANEL } from './Tabs.tsx'
 import css from './redesign.module.css'
 

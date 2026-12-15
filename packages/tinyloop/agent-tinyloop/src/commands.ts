@@ -6,15 +6,12 @@
  * @module @deepseek-ai/dsh-agent-tinyloop/commands
  */
 
-import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import { DEFAULT_CONFIG } from 'tinyloop/src/config.ts'
-import { compactSession, createSession } from 'tinyloop/src/loop.ts'
-import { prefixFor } from 'tinyloop/src/prefix.ts'
-import { resolveConnection } from './connection.ts'
 import type { Desk } from './desk.ts'
+import type { TinyLoopHub } from './hub.ts'
+import { compactStored } from './session-ops.ts'
 import type { RunFiles } from './stats.ts'
 import type { ConversationStore } from './store.ts'
 
@@ -38,6 +35,9 @@ export interface TinyLoopCommandsDeps {
   readonly runFiles: RunFiles
   readonly dataDir: string
   readonly rgPath: () => Promise<string>
+  readonly hub: TinyLoopHub
+  /** Start a sub-session from a chat; returns its id. */
+  readonly startChild: (parentId: string, workdir: string, title: string, task: string) => Promise<string>
 }
 
 function steerPrompt(agent: Agent, text: string): void {
@@ -83,41 +83,31 @@ export function registerTinyLoopCommands(ctx: Context, deps: TinyLoopCommandsDep
       }
     }
 
-    add('compact', 'Summarize and compact conversation context', async ({ agent, rawInput, signal }) => {
-      const saved = deps.store.load(agent.id)
-      if (saved === undefined || saved.messages.length === 0) {
-        return { kind: 'success', text: 'Nothing to compact yet.' }
+    add('compact', 'Summarize older history and keep the recent part (Pi-style compaction)', async ({ agent, rawInput, signal }) => {
+      const focus = rawInput.trim()
+      if (focus === '') {
+        const result = await deps.hub.requestCompact(agent.id)
+        return { kind: result.ok ? 'success' : 'error', text: result.text }
       }
       const workdir = agent.session.header.cwd ?? process.cwd()
-      const selection = { provider: 'ninfer', model: saved.model || 'Qwen4-35B-A3B' }
-      const connection = await resolveConnection(ctx, selection, workdir).catch(() => ({
-        config: { ...DEFAULT_CONFIG, baseUrl: saved.baseUrl || DEFAULT_CONFIG.baseUrl, model: saved.model || DEFAULT_CONFIG.model },
-        connection: {},
-        describe: saved.baseUrl,
-      }))
-      const rgPath = await deps.rgPath().catch(() => connection.config.rgPath)
-      const loop = createSession({
-        config: { ...connection.config, rgPath },
-        workdir,
-        runDir: join(deps.dataDir, 'runs', agent.id),
-        transcriptFile: join(deps.dataDir, 'runs', agent.id, 'transcript.jsonl'),
-        connection: connection.connection,
-        restore: saved.messages,
-      })
-      const result = await compactSession(loop, signal, {}, rawInput.trim() || undefined)
-      if (result === null) return { kind: 'error', text: 'Compaction was cancelled or had no messages.' }
-      const { baseUrl, model } = connection.config
-      deps.store.save(agent.id, {
-        prefix: prefixFor(connection.config.shell).sha256,
-        baseUrl,
-        model,
-        messages: loop.conversation.snapshot(),
-      })
-      return {
-        kind: 'success',
-        text: `Compacted ${result.beforeMessages} messages (~${result.beforeTokens} → ~${result.afterTokens} tokens).`,
-      }
+      const result = await compactStored(ctx, {
+        store: deps.store, dataDir: deps.dataDir, rgPath: deps.rgPath,
+        limits: () => Promise.resolve({ ...deps.desk.engineInfo(null).limits, autoCompact: true }),
+      }, agent.id, workdir, signal, focus)
+      return { kind: result.ok ? 'success' : 'error', text: result.text }
     }, '[focus instructions]')
+
+    add('subsession', 'Start a sub-session: a new chat in this folder that works on its own brief', async ({ agent, rawInput }) => {
+      const task = rawInput.trim()
+      if (task === '') return { kind: 'error', text: 'Usage: /subsession <brief for the new chat>' }
+      const title = (task.split(/\r?\n/u)[0] ?? '').replace(/^#+\s*/u, '').slice(0, 60)
+      try {
+        const id = await deps.startChild(agent.id, agent.session.header.cwd ?? process.cwd(), title, task)
+        return { kind: 'success', text: `Started sub-session "${title}" (${id}). Open it from the sidebar.` }
+      } catch (error) {
+        return { kind: 'error', text: `Could not start the sub-session: ${error instanceof Error ? error.message : String(error)}` }
+      }
+    }, '<brief>')
 
     add('plan', 'Switch to Plan mode (read-only planning) or run a plan file', ({ agent, rawInput }) => {
       const arg = rawInput.trim()
@@ -144,7 +134,7 @@ export function registerTinyLoopCommands(ctx: Context, deps: TinyLoopCommandsDep
       return { kind: 'success', text: 'Switched to Ask mode (read-only).' }
     }, '[question]')
 
-    add('autocompact', 'Toggle automatic context compaction at 80% token budget', ({ rawInput }) => {
+    add('autocompact', 'Toggle automatic context compaction (Pi-style, near the context window)', ({ rawInput }) => {
       const arg = rawInput.trim().toLowerCase()
       const current = deps.desk.policy().autoCompact ?? true
       const next = arg === 'on' || arg === 'true' ? true : arg === 'off' || arg === 'false' ? false : !current
@@ -165,14 +155,17 @@ export function registerTinyLoopCommands(ctx: Context, deps: TinyLoopCommandsDep
       return { kind: 'success', text: 'Cleared conversation context for this chat.' }
     })
 
-    add('context', 'Show context usage, mode, thinking, and working hours', ({ agent }) => {
+    add('context', 'Show context usage, mode, thinking, and working hours', async ({ agent }) => {
       const stats = deps.runFiles.stats(agent.id)
       const hours = deps.runFiles.workHours([agent.id])
       const info = deps.desk.engineInfo(agent.session.header.cwd ?? null)
-      const used = stats.context.prompt + stats.context.output
+      const usage = (await deps.hub.session(agent.id)).context
+      const contextLine = usage === null
+        ? `Context: no request yet (budget ${info.limits.tokenBudget} tokens)`
+        : `Context: ~${usage.tokens} / ${usage.window} tokens (${Math.round((usage.tokens / usage.window) * 100)}%), auto-compact at ${usage.threshold}; ${usage.compactions} compaction(s)`
       const lines = [
         `Mode: ${info.mode} · Thinking: ${info.thinking} · Sub-agents: ${info.subagents ? 'on' : 'off'} · Auto-compact: ${info.autoCompact ? 'on' : 'off'}`,
-        `Context: ${used} / ${info.limits.tokenBudget} tokens (${stats.requests} requests, ${stats.toolCalls} tool calls)`,
+        `${contextLine} · ${stats.requests} requests, ${stats.toolCalls} tool calls`,
         `Working hours: ${formatDuration(hours.totalMs)} across ${hours.days.length} day(s)`,
       ]
       return { kind: 'success', text: lines.join('\n') }
@@ -234,9 +227,9 @@ export function registerTinyLoopCommands(ctx: Context, deps: TinyLoopCommandsDep
       kind: 'success',
       text: [
         'Modes: /agent (full), /plan (read-only planning), /ask (read-only Q&A)',
-        'Context: /compact [focus], /autocompact [on|off], /clear, /context, /subagents [on|off]',
+        'Context: /compact [focus], /autocompact [on|off], /clear, /context, /subagents [on|off], /subsession <brief>',
         'Coding skills: /review, /security, /explain, /fix, /tests, /refactor, /init',
-        'Tools: read, write, edit, grep, glob, shell, list, fetch, todo, subagent, ask_user',
+        'Tools: read, write, edit, grep, glob, shell, list, fetch, todo, subagent, ask_user, new_session',
       ].join('\n'),
     }))
   })

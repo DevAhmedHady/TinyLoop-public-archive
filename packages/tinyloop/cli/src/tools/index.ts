@@ -7,6 +7,7 @@ import { grepTool } from './grep.js';
 import { listTool } from './list.js';
 import { readTool } from './read.js';
 import { shellTool } from './shell.js';
+import { newSessionTool } from './new-session.js';
 import { subagentTool } from './subagent.js';
 import { todoTool } from './todo.js';
 import type { Tool } from './types.js';
@@ -24,6 +25,7 @@ export const TOOLS: Record<ToolName, Tool> = {
   todo: todoTool,
   subagent: subagentTool,
   ask_user: askUserTool,
+  new_session: newSessionTool,
 };
 
 /** Parameter lists, quoted in argument errors (plan §5.3 item 2). */
@@ -39,4 +41,5 @@ export const TOOL_SIGNATURES: Record<ToolName, string> = {
   todo: 'todo(items)',
   subagent: 'subagent(task, readonly?)',
   ask_user: 'ask_user(questions)',
+  new_session: 'new_session(title, task)',
 };

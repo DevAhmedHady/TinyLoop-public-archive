@@ -282,3 +282,83 @@ button.chip:disabled { color: var(--tl-text-3); cursor: default; }
 .sideTop { align-self: stretch; width: 100%; max-width: 100%; box-sizing: border-box; }
 .sideItem { overflow: hidden; }
 .clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Context usage ring (composer, right of the box) and the Sub-session button. */
+.ctxWrap { position: relative; display: inline-flex; align-items: center; }
+.ctxRing {
+  display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 6px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--tl-text-2); font: inherit; font-size: 11px; cursor: pointer;
+}
+.ctxRing:hover, .ctxRing:focus-visible { background: var(--tl-border-soft); color: var(--tl-text); }
+.ctxTrack { fill: none; stroke: var(--tl-border); stroke-width: 2.5; }
+.ctxFill { fill: none; stroke: var(--tl-green); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dasharray 0.4s ease; }
+.ctxRing[data-level="warn"] .ctxFill { stroke: var(--tl-orange); }
+.ctxRing[data-level="high"] .ctxFill { stroke: var(--tl-red); }
+.ctxRing[data-working="true"] svg { animation: tl-ctx-spin 1.2s linear infinite; }
+@keyframes tl-ctx-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ctxRing[data-working="true"] svg { animation: none; } .ctxFill { transition: none; } }
+.ctxPct { font: 11px "SF Mono", ui-monospace, Consolas, monospace; min-width: 26px; text-align: left; }
+.ctxPop {
+  position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 30; width: 280px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px;
+  border: 0.5px solid var(--tl-border); background: var(--tl-card-strong, var(--tl-card)); color: var(--tl-text);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 18%); font-size: 12px;
+  opacity: 0; visibility: hidden; transform: translateY(4px) scale(0.98); transform-origin: bottom right;
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s linear 0.15s; pointer-events: none;
+}
+.ctxWrap:hover > .ctxPop, .ctxRing:focus-visible + .ctxPop {
+  opacity: 1; visibility: visible; transform: none; transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.ctxPopHead { display: flex; justify-content: space-between; font-weight: 600; font-size: 12px; }
+.ctxPopNum { font: 12px "SF Mono", ui-monospace, Consolas, monospace; color: var(--tl-text-2); }
+.ctxBar { position: relative; display: block; height: 6px; border-radius: 3px; background: var(--tl-border-soft); }
+.ctxBarFill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--tl-green); }
+.ctxBarFill[data-level="warn"] { background: var(--tl-orange); }
+.ctxBarFill[data-level="high"] { background: var(--tl-red); }
+.ctxBarMark { position: absolute; top: -2px; bottom: -2px; width: 1.5px; background: var(--tl-text-3); }
+.ctxRow { display: flex; justify-content: space-between; gap: 12px; color: var(--tl-text-2); }
+.ctxRow > span:last-child { color: var(--tl-text); text-align: right; font-variant-numeric: tabular-nums; }
+.ctxHint { margin-top: 2px; padding-top: 6px; border-top: 0.5px solid var(--tl-border-soft); color: var(--tl-text-3); font-size: 11px; }
+.subBtn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+  border: 0; border-radius: 999px; background: transparent; color: var(--tl-text-2); cursor: pointer;
+}
+.subBtn:hover, .subBtn[aria-expanded="true"] { background: var(--tl-border-soft); color: var(--tl-text); }
+.subCount {
+  position: absolute; top: -2px; right: -2px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box;
+  border-radius: 7px; background: var(--tl-accent); color: #fff; font-size: 9px; line-height: 14px; text-align: center;
+}
+.subForm {
+  position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 31; width: 340px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px;
+  border: 0.5px solid var(--tl-border); background: var(--tl-card-strong, var(--tl-card)); box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+  animation: tl-rise 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.subInput, .subText {
+  width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 0.5px solid var(--tl-border);
+  background: var(--tl-panel, transparent); color: var(--tl-text); font: inherit; font-size: 12px; resize: vertical;
+}
+.subInput:focus, .subText:focus { outline: 1.5px solid var(--tl-accent); outline-offset: -1px; }
+.subError { color: var(--tl-red); font-size: 11px; }
+.subActions { display: flex; justify-content: flex-end; gap: 6px; }
+.subGhost, .subPrimary { height: 26px; padding: 0 12px; border-radius: 8px; font: inherit; font-size: 12px; cursor: pointer; }
+.subGhost { border: 0.5px solid var(--tl-border); background: transparent; color: var(--tl-text-2); }
+.subPrimary { border: 0; background: var(--tl-accent); color: #fff; }
+.subPrimary:disabled { opacity: 0.5; cursor: default; }
+
+/* Skip on a stuck, orphaned or failed tool call. */
+.skipButton {
+  flex: none;
+  margin-left: 6px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  border: 0.5px solid var(--tl-border);
+  background: var(--tl-card);
+  color: var(--tl-text-2);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.skipButton:hover { color: var(--tl-text); border-color: var(--tl-orange); }
+.skipButton:disabled { opacity: 0.6; cursor: default; }
+.toolRow[data-state="skipped"] .toolSummary { color: var(--tl-text-3); text-decoration: line-through; text-decoration-color: var(--tl-border); }

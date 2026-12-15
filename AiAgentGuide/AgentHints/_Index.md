@@ -13,8 +13,8 @@ Pitfall warnings specific to this repository and its tooling. Scan the table, op
 | Tooling | `ConnectedFolderShellIsSlowOnThisRepo.md` | Remote shells time out on `git status` or `find` over 26,000 files |
 | Server | `NInferHostCacheNeedsFreeRam.md` | The prefix cache silently turns off when Windows refuses the pinned RAM |
 | Server | `NInferHostTierFullAfterRestore.md` | A pinned cache can be full of restored sessions; then turns miss with `no Host room` |
-| Tests | `WindowsTestPitfalls.md` | `import()` needs a file URL; `%TEMP%` is an 8.3 path that only `realpathSync.native` expands |
+| Tests | `WindowsTestPitfalls.md` | `import()` needs a file URL; `%TEMP%` is an 8.3 path that only `realpathSync.native` expands; case-only name clashes; client specs must be `*.client.spec.ts` |
 | Repo layout | `RootGitignoreHidesLibFolders.md` | Root `lib/` ignore rule untracks any source folder named `lib` (bench/lib) |
 | Shell | `WindowsBashMayBeWsl.md` | A bare `bash` on Windows can start WSL; TinyLoop looks for Git Bash next to git |
-| Desktop app | `DesktopDevAppPitfalls.md` | `build:artifacts` breaks a running dev app; a second instance needs its own runtime folder and ports; CDP driving traps |
+| Desktop app | `DesktopDevAppPitfalls.md` | `build:artifacts` breaks a running dev app; a second instance needs its own runtime folder and ports; packaging fails EPERM while the app runs from `win-unpacked`; MSVC 14.51 vs app-cast; CDP driving traps |
 | Git | `CommitWithEverythingStaged.md` | A partial commit can lose unstaged changes: lefthook hides them and may not restore them |

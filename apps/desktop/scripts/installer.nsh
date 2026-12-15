@@ -195,6 +195,25 @@ ManifestDPIAware true
         ${EndIf}
       ${Loop}
     ${EndIf}
+    !ifndef BUILD_UNINSTALLER
+      ; Closing the window leaves TinyLoop in the tray, so an update offers to close it instead of stopping here.
+      ${If} $R0 == 0
+        MessageBox MB_OKCANCEL|MB_ICONQUESTION "$(INSTALLER_RUNNING_CLOSE)" /SD IDCANCEL IDOK installerCloseApp
+        SetErrorLevel 2
+        Quit
+        installerCloseApp:
+        System::Call '$PLUGINSDIR\window-frame.dll::InstallerStopProcesses(w "$INSTDIR") i.R1 ?c'
+        StrCpy $R1 0
+        ${DoWhile} $R0 == 0
+          Sleep 250
+          System::Call '$PLUGINSDIR\window-frame.dll::InstallerFindProcess(w "$INSTDIR\${APP_EXECUTABLE_FILENAME}") i.R0 ?c'
+          IntOp $R1 $R1 + 1
+          ${If} $R1 >= 40
+            ${ExitDo}
+          ${EndIf}
+        ${Loop}
+      ${EndIf}
+    !endif
     ${If} $R0 == 0
       MessageBox MB_OK|MB_ICONINFORMATION "$(INSTALLER_RUNNING)" /SD IDOK
       SetErrorLevel 2

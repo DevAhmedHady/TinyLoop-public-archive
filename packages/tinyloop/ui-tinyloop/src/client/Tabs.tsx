@@ -19,7 +19,7 @@ import { useSource } from './desk.ts'
 import {
   closePane, closeTab, focusPane, MAX_PANES, onlyFocusedPane, resizePanes, showInPane, showTab, splitNext, splitTab,
   type ChatTabs,
-} from './tabs.ts'
+} from './tab-state.ts'
 import css from './tabs.module.css'
 
 /** Main panel id of the tabs view. */

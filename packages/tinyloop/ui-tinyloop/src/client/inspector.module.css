@@ -1,0 +1,65 @@
+/* Run inspector: a section of the session panel (300–360px column, the panel scrolls). */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 0 6px;
+  color: var(--tl-text);
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+/* The task card brings its own frame; keep it flush with the panel's rows. */
+.todos { margin: 0; min-width: 0; }
+
+.group { min-width: 0; }
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tl-text-3);
+}
+.live {
+  margin-left: auto;
+  padding: 0 7px; border-radius: 999px; background: var(--tl-pill);
+  color: var(--tl-orange-text); letter-spacing: 0; text-transform: none; font-weight: 600; font-size: 11px;
+}
+.right { margin-left: auto; }
+.dim { color: var(--tl-text-3); }
+.note { margin: 2px 0; color: var(--tl-text-3); }
+
+.row {
+  display: flex; justify-content: space-between; gap: 10px;
+  padding: 3px 0;
+  border-top: 0.5px solid var(--tl-border-soft);
+}
+.row:first-of-type { border-top: 0; }
+.row > span:first-child { color: var(--tl-text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row > span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.days { max-height: 120px; overflow-y: auto; overscroll-behavior: contain; }
+
+.big { display: flex; align-items: baseline; gap: 6px; padding: 2px 0 6px; }
+.bigValue { font-size: 18px; font-weight: 700; }
+.track { position: relative; height: 6px; border-radius: 3px; background: var(--tl-border); margin: 0 0 6px; }
+.track > span { display: block; height: 100%; border-radius: 3px; background: var(--tl-accent); }
+.track[data-level="warn"] > span { background: var(--tl-orange); }
+.track[data-level="high"] > span { background: var(--tl-red); }
+.track > i { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--tl-text-3); border-radius: 1px; }
+
+.link {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  color: var(--tl-link); font: inherit; padding: 3px 0; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.actions { display: flex; gap: 6px; margin-top: 6px; }
+.action {
+  border: 0.5px solid var(--tl-border); background: transparent; color: var(--tl-text-2);
+  border-radius: 7px; padding: 2px 9px; font: inherit; font-size: 11.5px; cursor: pointer;
+}
+.action:hover { color: var(--tl-text); background: var(--tl-card-strong); }

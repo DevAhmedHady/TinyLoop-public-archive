@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agent-tinyloop",
   "description": "TinyLoop's own agent loop as a turn engine for the desktop app (TinyLoop fork; not a DeepSeek package, the scope is required by the release tooling)",
-  "version": "0.3.0-rc.2",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },

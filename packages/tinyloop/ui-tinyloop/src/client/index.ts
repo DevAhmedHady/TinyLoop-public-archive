@@ -13,6 +13,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session-panel/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings-models/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
@@ -30,7 +31,7 @@ import { LocalServers, NinferCardStatus } from './Settings.tsx'
 import { TINYLOOP_TOKENS } from './theme.ts'
 import { ChangesView, HeaderInfo } from './Views.tsx'
 import { TABS_PANEL, TabConversation, TabsHeaderButton, TabsIcon, TabsPage, type TabConversationInjected, type TabsInjected } from './Tabs.tsx'
-import { ChatTabs, replaceTab, showTab, splitTab } from './tabs.ts'
+import { ChatTabs, replaceTab, showTab, splitTab } from './tab-state.ts'
 import './tinyloop.css'
 import './redesign.css'
 
@@ -40,8 +41,6 @@ export const inject = ['slots', 'theme', 'remote', 'sidebarRight', 'sidebarRight
 const ID = '@deepseek-ai/dsh-client-ui-tinyloop'
 const PLANS_PANEL = 'tinyloop-plans'
 const PROJECTS_PANEL = 'tinyloop-projects'
-const INSPECTOR_KIND = 'tinyloop-inspector'
-/** First-open width of the right panel when the inspector opens it (the design's column). */
 /** Row id of the NInfer provider route (apps/desktop-host/cordis.patch.yml). */
 const NINFER_ROW = 'llm-pi-ai-ninfer'
 const PI_AI_NS = 'llm-pi-ai'
@@ -75,7 +74,7 @@ function registerPanels(ctx: Context): void {
   const panels = new Panels(ctx)
   const desk = new DeskData(ctx)
   ctx.effect(() => panels.start(), 'ui-tinyloop: poll panel data')
-  const injected = () => ({ panels, desk })
+  const injected = () => ({ panels, desk, openSession: (sessionId: string) => { ctx.uiWorkspace.openSession(sessionId as SessionId) } })
   const workspacesSource = ctx.get('workspaces') as { readonly list: ProjectsInjected['workspaces'] } | undefined
   const startChat = (workspaceId: string | undefined, prompt?: string) => {
     ctx.uiWorkspace.startSession(workspaceId as Parameters<typeof ctx.uiWorkspace.startSession>[0], prompt === undefined ? {} : { prompt, whenDraftExists: 'replace' })
@@ -119,13 +118,10 @@ function registerPanels(ctx: Context): void {
     name: 'conversation.view', id: 'tinyloop-changes', order: 1, label: () => 'Changes', inject: injected,
   }, ChangesView))
 
-  ctx.effect(() => ctx.sidebarRightTabs.register({
-    id: ID, kind: INSPECTOR_KIND, keepMounted: true, priority: 'builtin',
-    title: () => 'Inspector',
-    guide: [{ id: 'inspector', order: -100, title: () => 'Run inspector', description: () => 'Context, cache, speed, changed files and the model server' }],
-  }), 'ui-tinyloop: inspector tab type')
-  ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
-    name: 'sidebar.right.pane.tab', key: ID, inject: injected,
+  // Run inspector: a section of the session panel beside the chat, right under Environment.
+  ctx.slots.inject('conversation.session.panel.section', () => ctx.slots.register({
+    name: 'conversation.session.panel.section', id: 'tinyloop-inspector', order: 10, label: () => 'Inspector',
+    inject: (sessionId: SessionId) => ({ ...injected(), sessionId }),
   }, Inspector))
 
   ctx.slots.inject('conversation.hero.headline', () => ctx.slots.register({
