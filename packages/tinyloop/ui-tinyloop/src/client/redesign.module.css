@@ -175,6 +175,12 @@ button.chip:disabled { color: var(--tl-text-3); cursor: default; }
   margin-bottom: 8px; border-radius: 14px; border: 0.5px solid var(--tl-border-soft);
   background: var(--tl-card); overflow: hidden; animation: tl-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+/* Inline: in `conversation.input.dock`, sized like the composer card (same geometry as the stock todo panel). */
+.todoDock[data-placement="inline"] {
+  box-sizing: border-box; margin-left: auto; margin-right: auto;
+  width: calc(100% - 2 * var(--dsh-composer-side-clearance, 0px) - 4 * var(--dsh-composer-dock-inset, 0px));
+  max-width: calc(var(--dsh-composer-card-max-width, 100%) - 4 * var(--dsh-composer-dock-inset, 0px));
+}
 .todoHead {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; box-sizing: border-box;
   border: 0; background: transparent; color: var(--tl-text); font: inherit; font-size: 12px; text-align: left; cursor: pointer;

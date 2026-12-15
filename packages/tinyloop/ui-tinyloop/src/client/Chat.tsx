@@ -562,7 +562,7 @@ export function TodoCheckpoints({
     ? 'All tasks completed'
     : active !== undefined ? active.title : 'Tasks'
   return (
-    <div className={css.todoDock} aria-label="Task progress checkpoints">
+    <div className={css.todoDock} data-placement={placement} aria-label="Task progress checkpoints">
       <button type="button" className={css.todoHead} aria-expanded={open} onClick={() => { setOpen(v => !v) }}>
         <TodoGlyph status={allDone ? 'done' : active !== undefined ? 'in_progress' : 'pending'} />
         <span className={css.todoTitle}>{headline}</span>

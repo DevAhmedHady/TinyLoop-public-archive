@@ -101,8 +101,9 @@ export function registerRedesign(ctx: Context, deps: RedesignDeps): void {
       inject: (sessionId: SessionId) => ({ panels, desk, sessionId, workspaces: workspaces.list, sessions: sessions.list }),
     }, AgentsChip))
 
-    ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
-      name: 'conversation.composer.dock',
+    // Above the composer card, under the last message (`conversation.composer.dock` is below the box).
+    ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+      name: 'conversation.input.dock',
       id: 'tinyloop-todos',
       order: -10,
       inject: (sessionId: SessionId) => ({ panels, desk, sessionId }),
