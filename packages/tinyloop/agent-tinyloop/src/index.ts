@@ -109,6 +109,7 @@ export function apply(ctx: Context, config: Config): void {
     store,
     contextWindow: () => hub.serverStatus().then(status => status?.contextWindow ?? null).catch(() => null),
     onActivity: (sessionId) => { hub.noteActivity(sessionId) },
+    onLiveRate: (sessionId, tokS) => { hub.noteLiveRate(sessionId, tokS) },
     onWorkdir: (sessionId, workdir) => { hub.noteWorkdir(sessionId, workdir) },
   })
   ctx.effect(() => ctx.agentLoop.setTurnEngine(engine), 'agent-tinyloop.engine')
