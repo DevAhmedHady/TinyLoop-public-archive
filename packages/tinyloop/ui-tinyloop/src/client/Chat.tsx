@@ -4,10 +4,11 @@
  * a running timer for shell), the Thinking chip and the follow-up hint.
  */
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import type { TinyLoopLiveShell } from '../types.ts'
+import type { TinyLoopTodoItem } from '../types.ts'
 import { useCell, useSessionData, type Panels } from './data.ts'
 import type { DeskData } from './desk.ts'
 import type { SessionRow, Source } from './Projects.tsx'
@@ -297,35 +298,291 @@ export function ShellToolRow(props: ToolProps) {
 
 // ---- Composer ----
 
+function TodoGlyph({ status }: { status: TinyLoopTodoItem['status'] }) {
+  if (status === 'done') {
+    return (
+      <span className={`${css.todoMark} ${css.todoDone}`} aria-hidden="true">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="8" cy="8" r="6.2" />
+          <path d="M5.2 8.2l1.9 1.9 3.7-4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    )
+  }
+  if (status === 'in_progress') {
+    return <span className={css.todoMark} aria-hidden="true"><span className={css.pulseDot} /></span>
+  }
+  return (
+    <span className={`${css.todoMark} ${css.todoPending}`} aria-hidden="true">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <circle cx="8" cy="8" r="5.8" />
+      </svg>
+    </span>
+  )
+}
+
+function parseTodoItems(props: ToolProps): readonly TinyLoopTodoItem[] {
+  const text = resultText(props)
+  const out: TinyLoopTodoItem[] = []
+  for (const line of text.split('\n')) {
+    const m = /^\[(x|~| )\]\s+(.+)$/u.exec(line.trim())
+    if (m === null) continue
+    const status: TinyLoopTodoItem['status'] = m[1] === 'x' ? 'done' : m[1] === '~' ? 'in_progress' : 'pending'
+    const title = m[2]?.trim() ?? ''
+    if (title === '') continue
+    out.push({ title, status })
+  }
+  return out
+}
+
+/** Inline Claude-Desktop-style checkpoint row for `todo` tool calls. */
+export function TodoToolRow(props: ToolProps) {
+  const items = parseTodoItems(props)
+  const done = items.filter(item => item.status === 'done').length
+  const active = items.find(item => item.status === 'in_progress')
+  const summary = active !== undefined ? active.title : items.length > 0 ? `${done}/${items.length} completed` : 'checklist'
+  const meta = props.phase === 'result'
+    ? [props.block.isError ? 'failed' : `${done}/${items.length}`, duration(props)].filter(Boolean).join(' · ')
+    : undefined
+  return (
+    <ToolRowShell
+      {...props}
+      name="tasks"
+      summary={summary}
+      meta={meta}
+      body={items.length > 0 ? (
+        <div className={css.todoList}>
+          {items.map((item, idx) => (
+            <div key={`${idx}-${item.title}`} className={css.todoItem} data-status={item.status}>
+              <TodoGlyph status={item.status} />
+              <span>{item.title}</span>
+            </div>
+          ))}
+        </div>
+      ) : undefined}
+    />
+  )
+}
+
+/** Compact row for `list`, `fetch`, `subagent`, and `ask_user` tool calls. */
+export function ExtraToolRow(props: ToolProps) {
+  const summary = props.toolName === 'list'
+    ? (arg(props, 'path') || '.')
+    : props.toolName === 'fetch'
+      ? arg(props, 'url')
+      : props.toolName === 'subagent'
+        ? arg(props, 'task')
+        : props.toolName === 'ask_user'
+          ? 'questions'
+          : 'checklist'
+  const text = resultText(props)
+  const meta = props.phase === 'result'
+    ? [props.block.isError ? 'failed' : 'done', duration(props)].filter(Boolean).join(' · ')
+    : undefined
+  return (
+    <ToolRowShell
+      {...props}
+      name={props.toolName}
+      summary={summary}
+      meta={meta}
+      body={props.phase === 'result' && text !== '' ? <pre className={css.toolOut}>{text}</pre> : undefined}
+    />
+  )
+}
+
 /**
- * Clickable "Thinking on/off" toggle for TinyLoop chats.
+ * Copilot-style mode dropdown (`Agent` | `Plan` | `Ask`) in the chat composer.
  * @param props - session and Host calls.
- * @returns the toggle button, or nothing for other chats.
+ * @returns the mode dropdown button and menu, or nothing for non-TinyLoop chats.
  */
-export function ThinkingChip({ panels, desk, sessionId }: InjectFace<ChatInjected>) {
+export function ModeChip({ panels, desk, sessionId }: InjectFace<ChatInjected>) {
+  const { data } = useSessionData(panels, sessionId)
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const wrapRef = useRef<HTMLSpanElement | null>(null)
+  const workdir = data?.workdir?.workdir ?? null
+  const info = useCell(desk.engine(workdir, true))
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (wrapRef.current !== null && !wrapRef.current.contains(event.target as Node)) setOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  if (data !== null && !data.engine) return null
+  if (info === null) return null
+  const modes = [
+    ['agent', 'Agent', 'Full coding agent (edit, write, shell)'],
+    ['plan', 'Plan', 'Read-only planning with interactive questions'],
+    ['ask', 'Ask', 'Read-only Q&A without editing files'],
+  ] as const
+  const active = modes.find(([id]) => id === info.mode) ?? modes[0]
+  return (
+    <span ref={wrapRef} className={css.modeWrap}>
+      <button
+        type="button"
+        className={css.chip}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={busy}
+        title={active[2]}
+        onClick={() => { setOpen(v => !v) }}
+      >
+        <span>{active[1]}</span>
+        <span className={css.toolDim} aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className={css.modeMenu} role="menu" aria-label="Chat mode">
+          {modes.map(([id, label, desc]) => {
+            const selected = info.mode === id
+            return (
+              <button
+                key={id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                className={css.modeOption}
+                disabled={busy}
+                onClick={() => {
+                  setOpen(false)
+                  if (selected) return
+                  setBusy(true)
+                  void desk.saveMode(id).finally(() => { setBusy(false) })
+                }}
+              >
+                <span className={css.modeOptionText}>
+                  <span className={css.modeOptionLabel}>{label}</span>
+                  <span className={css.modeOptionDesc}>{desc}</span>
+                </span>
+                {selected && <span className={css.modeCheck} aria-hidden="true">✓</span>}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </span>
+  )
+}
+
+/**
+ * Thinking and Sub-agents switch rows rendered inside the Model selection dropdown.
+ * @param props - session and Host calls.
+ * @returns switch rows for Thinking and Sub-agents.
+ */
+export function ModelMenuToggles({ panels, desk, sessionId }: InjectFace<ChatInjected>) {
   const { data } = useSessionData(panels, sessionId)
   const [busy, setBusy] = useState(false)
   const workdir = data?.workdir?.workdir ?? null
   const info = useCell(desk.engine(workdir, true))
   if (data !== null && !data.engine) return null
   if (info === null) return null
-  const on = info.thinking === 'on'
-  const next: 'on' | 'off' = on ? 'off' : 'on'
-  const title = `Click to turn thinking ${next} for TinyLoop chats.`
+  const thinkingOn = info.thinking === 'on'
+  const subagentsOn = info.subagents
   return (
-    <button
-      type="button"
-      className={css.chip}
-      aria-pressed={on}
-      disabled={busy}
-      title={title}
-      onClick={() => {
-        setBusy(true)
-        void desk.saveThinking(next).finally(() => { setBusy(false) })
-      }}
-    >
-      Thinking {info.thinking}
-    </button>
+    <>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={thinkingOn}
+        className={css.modelOptRow}
+        disabled={busy}
+        onClick={() => {
+          setBusy(true)
+          void desk.saveThinking(thinkingOn ? 'off' : 'on').finally(() => { setBusy(false) })
+        }}
+      >
+        <span>Thinking</span>
+        <span className={css.modelOptPill} data-on={thinkingOn ? 'true' : undefined}>{thinkingOn ? 'On' : 'Off'}</span>
+      </button>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={subagentsOn}
+        className={css.modelOptRow}
+        disabled={busy}
+        onClick={() => {
+          setBusy(true)
+          void desk.saveSubagents(!subagentsOn).finally(() => { setBusy(false) })
+        }}
+      >
+        <span>Sub-agents</span>
+        <span className={css.modelOptPill} data-on={subagentsOn ? 'true' : undefined}>{subagentsOn ? 'On' : 'Off'}</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className={css.modelOptRow}
+        disabled={busy}
+        onClick={() => {
+          const next = info.todoPlacement === 'sidebar' ? 'inline' : 'sidebar'
+          setBusy(true)
+          void desk.saveTodoPlacement(next).finally(() => { setBusy(false) })
+        }}
+      >
+        <span>Task list</span>
+        <span className={css.modelOptPill} data-on="true">{info.todoPlacement === 'sidebar' ? 'Sidebar' : 'Inline'}</span>
+      </button>
+    </>
+  )
+}
+
+/**
+ * Claude-Desktop-style collapsible progress checkpoints card, shown either inline above the composer
+ * or in the right-sidebar Inspector depending on the user's `todoPlacement` setting.
+ * @param props - session, panel data, desk, and target slot placement.
+ * @returns the checkpoint card when active for this placement, else nothing.
+ */
+export function TodoCheckpoints({
+  panels,
+  desk,
+  sessionId,
+  placement = 'inline',
+}: InjectFace<ChatInjected> & { placement?: 'inline' | 'sidebar' }) {
+  const { data } = useSessionData(panels, sessionId)
+  const info = useCell(desk.engine(data?.workdir?.workdir ?? null, true))
+  const [open, setOpen] = useState(true)
+  const activePlacement = info?.todoPlacement ?? 'inline'
+  const todos = data?.todos ?? []
+  if (activePlacement !== placement || todos.length === 0) return null
+  const done = todos.filter(item => item.status === 'done').length
+  const active = todos.find(item => item.status === 'in_progress')
+  const allDone = done === todos.length
+  const pct = Math.round((done / todos.length) * 100)
+  const headline = allDone
+    ? 'All tasks completed'
+    : active !== undefined ? active.title : 'Tasks'
+  return (
+    <div className={css.todoDock} aria-label="Task progress checkpoints">
+      <button type="button" className={css.todoHead} aria-expanded={open} onClick={() => { setOpen(v => !v) }}>
+        <TodoGlyph status={allDone ? 'done' : active !== undefined ? 'in_progress' : 'pending'} />
+        <span className={css.todoTitle}>{headline}</span>
+        <span className={css.todoCount}>{done} / {todos.length}</span>
+        <span className={css.toolDim} aria-hidden="true">{open ? '▾' : '▸'}</span>
+      </button>
+      <div className={css.todoBar}>
+        <div className={css.todoBarFill} style={{ width: `${pct}%` }} />
+      </div>
+      {open && (
+        <div className={css.todoList}>
+          {todos.map((item, idx) => (
+            <div key={`${idx}-${item.title}`} className={css.todoItem} data-status={item.status}>
+              <TodoGlyph status={item.status} />
+              <span>{item.title}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 

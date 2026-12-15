@@ -5,7 +5,7 @@
  * @module @deepseek-ai/dsh-agent-tinyloop/store
  */
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** One saved conversation. */
@@ -58,5 +58,13 @@ export class ConversationStore {
     const temp = `${target}.${process.pid}.tmp`
     writeFileSync(temp, `${JSON.stringify(saved)}\n`)
     renameSync(temp, target)
+  }
+
+  /**
+   * Delete a session's saved conversation snapshot so the next turn starts fresh.
+   * @param id - session id.
+   */
+  clear(id: string): void {
+    rmSync(this.file(id), { force: true })
   }
 }

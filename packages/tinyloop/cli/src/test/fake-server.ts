@@ -48,7 +48,7 @@ export async function startFakeServer(script: ScriptedTurn[] | ((body: string, i
       const turn = typeof script === 'function' ? script(body, i) : (script[i] ?? { content: 'done' });
       if (turn.status && turn.status !== 200) {
         res.writeHead(turn.status, { 'content-type': 'application/json' });
-        res.end('{"error":"scripted"}');
+        res.end(turn.content ?? '{"error":"scripted"}');
         return;
       }
       res.writeHead(200, { 'content-type': 'text/event-stream' });

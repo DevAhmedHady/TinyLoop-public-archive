@@ -8,13 +8,14 @@
  * @module @deepseek-ai/dsh-agent-tinyloop/engine-turn
  */
 
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { TurnEngine, TurnEngineAttempt, TurnEngineRun, TurnEngineStep } from '@deepseek-ai/dsh-agent-loop'
 import type { Session, TurnEndReason, UserMessage } from '@deepseek-ai/dsh-session'
 import { createSession, runTurns, type Limits, type LoopEvents, type Session as LoopSession } from 'tinyloop/src/loop.ts'
 import { prefixFor } from 'tinyloop/src/prefix.ts'
+import type { AskUserAnswer, AskUserQuestion, TodoItem } from 'tinyloop/src/tools/types.ts'
 import { ChunkTranslator } from './stream.ts'
 import { resolveConnection, type TurnConnection } from './connection.ts'
 import { ConversationStore } from './store.ts'
@@ -45,6 +46,10 @@ export interface EngineOptions {
   readonly onWorkdir?: (sessionId: string, workdir: string) => void
   /** Live output of running shell calls, for the chat's tool rows (display only). */
   readonly desk?: Desk
+  /** Shared conversation snapshot store (also used by `/compact` and `/clear`). */
+  readonly store?: ConversationStore
+  /** Optional live model context window in tokens (used to scale Pi-style compaction). */
+  readonly contextWindow?: () => Promise<number | null>
 }
 
 /** The plain text of the user's input (TinyLoop is text only). */
@@ -53,6 +58,20 @@ export function inputText(messages: readonly UserMessage[]): string {
     .map(message => message.content.flatMap(block => block.type === 'text' ? [block.text] : []).join(''))
     .filter(text => text !== '')
     .join('\n\n')
+}
+
+interface UserQuestionsLike {
+  ask(request: {
+    readonly agent?: unknown
+    readonly questions: readonly {
+      readonly id: string
+      readonly question: string
+      readonly header?: string
+      readonly options?: readonly { readonly label: string; readonly description?: string }[]
+      readonly multiSelect?: boolean
+    }[]
+    readonly signal?: AbortSignal
+  }): Promise<{ readonly answers: readonly { readonly id: string; readonly selected: readonly string[]; readonly custom?: string }[] }>
 }
 
 /** Preset a session runs under: the durable header first, then the registry's record. */
@@ -69,7 +88,7 @@ function presetOf(ctx: Context, session: Session): string | undefined {
  * @returns a turn engine for `ctx.agentLoop.setTurnEngine()`.
  */
 export function createTinyLoopEngine(ctx: Context, options: EngineOptions): TurnEngine {
-  const store = new ConversationStore(join(options.dataDir, 'sessions'))
+  const store = options.store ?? new ConversationStore(join(options.dataDir, 'sessions'))
   const runFiles = options.runFiles ?? new RunFiles(join(options.dataDir, 'runs'), options.limits.maxTurns)
   return {
     name: 'tinyloop',
@@ -97,6 +116,21 @@ export function createTinyLoopEngine(ctx: Context, options: EngineOptions): Turn
       if (command !== undefined) return await runPlanTurn(run, command, { ...connection, config }, workdir, options.planRuns)
       const runDir = join(options.dataDir, 'runs', run.agent.id)
       mkdirSync(runDir, { recursive: true })
+      const mode = policy?.mode ?? 'agent'
+      const subagents = policy?.subagents ?? false
+      const autoCompact = policy?.autoCompact ?? true
+      const modelWindow = await options.contextWindow?.().catch(() => null) ?? null
+      const userQuestions = ctx.get('userQuestions') as UserQuestionsLike | undefined
+      const askUser = userQuestions === undefined
+        ? undefined
+        : async (questions: readonly AskUserQuestion[], signal: AbortSignal): Promise<AskUserAnswer[]> => {
+          const res = await userQuestions.ask({ agent: run.agent, questions, signal })
+          return res.answers.map(answer => ({
+            id: answer.id,
+            selected: [...answer.selected],
+            ...answer.custom === undefined ? {} : { custom: answer.custom },
+          }))
+        }
       const saved = store.load(run.agent.id)
       const loop = createSession({
         config,
@@ -104,14 +138,40 @@ export function createTinyLoopEngine(ctx: Context, options: EngineOptions): Turn
         runDir,
         transcriptFile: join(runDir, 'transcript.jsonl'),
         connection: connection.connection,
+        mode,
+        subagents,
+        ...askUser === undefined ? {} : { askUser },
         ...saved === undefined ? {} : { restore: saved.messages },
       })
-      ctx.logger.info(`tinyloop: turn ${run.turn} of ${run.agent.id} on ${connection.describe}; prefix ${prefixFor(config.shell).sha256.slice(0, 8)}`)
-      const sink = { files: runFiles, seq: runFiles.requests(run.agent.id).length, notify: options.onActivity, desk: options.desk }
+      const savedTodos = loadTodos(runDir)
+      if (savedTodos.length > 0) loop.todos.push(...savedTodos)
+      ctx.logger.info(
+        `tinyloop: turn ${run.turn} of ${run.agent.id} (${mode}${subagents ? '+subagents' : ''}) `
+        + `on ${connection.describe}; prefix ${prefixFor(config.shell).sha256.slice(0, 8)}`,
+      )
+      const sink = { files: runFiles, seq: runFiles.requests(run.agent.id).length, notify: options.onActivity, desk: options.desk, runDir }
       // A new conversation starts with its project's instructions and files (the prefix is unchanged).
       if (saved === undefined) options.projects?.claimNew(run.agent.id, workdir)
-      const preamble = saved === undefined ? options.projects?.preamble(run.agent.id) ?? '' : ''
-      return await drive(ctx, run, loop, options.limits, connection, store, sink, preamble)
+      const projectPreamble = saved === undefined ? options.projects?.preamble(run.agent.id) ?? '' : ''
+      const todoHint = saved === undefined && mode === 'agent'
+        ? '[For multi-step tasks, use todo(items) to track progress checkpoints (pending, in_progress, done).]\n\n'
+        : ''
+      const modeHint = mode === 'plan'
+        ? '[Mode: Plan — read-only. Explore the codebase and produce a clear step-by-step plan without editing files. '
+          + 'Whenever you need user decisions or clarification, call ask_user(questions) with clickable options instead of listing numbered choices in plain text.]\n\n'
+        : mode === 'ask'
+          ? '[Mode: Ask — read-only. Answer the user\'s question concisely without editing files or running shell commands.]\n\n'
+          : ''
+      const subagentHint = subagents
+        ? '[Sub-agents enabled: you may delegate independent research or sub-tasks via subagent(task) to keep the main thread lean.]\n\n'
+        : ''
+      const preamble = `${projectPreamble}${todoHint}${modeHint}${subagentHint}`
+      const turnLimits: Limits = {
+        ...options.limits,
+        autoCompact,
+        ...modelWindow !== null && modelWindow > 0 ? { contextWindow: modelWindow } : {},
+      }
+      return await drive(ctx, run, loop, turnLimits, connection, store, sink, preamble)
     },
   }
 }
@@ -124,7 +184,7 @@ async function drive(
   limits: Limits,
   connection: TurnConnection,
   store: ConversationStore,
-  sink: { files: RunFiles; seq: number; notify: ((sessionId: string) => void) | undefined; desk: Desk | undefined },
+  sink: { files: RunFiles; seq: number; notify: ((sessionId: string) => void) | undefined; desk: Desk | undefined; runDir: string },
   preamble = '',
 ): Promise<TurnEndReason> {
   const route = { provider: run.selection.provider, model: run.selection.model }
@@ -161,8 +221,12 @@ async function drive(
       if (translator?.hasCall(call.id) === true) step?.toolCall(call.id, call.name, call.arguments)
     },
     onToolOutput: (call, text) => { sink.desk?.shellOutput(run.agent.id, call.id, text) },
-    onToolCall: (_name, _args, result, call, _index, visible) => {
+    onToolCall: (name, _args, result, call, _index, visible) => {
       sink.desk?.shellEnded(run.agent.id, call.id)
+      if (name === 'todo' && !result.isError) {
+        saveTodos(sink.runDir, loop.todos)
+        sink.notify?.(run.agent.id)
+      }
       if (translator?.hasCall(call.id) === true) step?.toolResult(call.id, visible, result.isError)
     },
     onNote: (note) => { step?.note(note) },
@@ -197,4 +261,27 @@ async function drive(
     default:
       throw new Error(`TinyLoop stopped: ${loop.result ?? 'unknown'}${loop.error === undefined ? '' : ` (${loop.error})`}`)
   }
+}
+
+function loadTodos(runDir: string): TodoItem[] {
+  const file = join(runDir, 'todos.json')
+  if (!existsSync(file)) return []
+  try {
+    const raw = JSON.parse(readFileSync(file, 'utf8')) as unknown
+    if (!Array.isArray(raw)) return []
+    return raw.flatMap((entry): TodoItem[] => {
+      if (typeof entry !== 'object' || entry === null) return []
+      const item = entry as { title?: unknown; status?: unknown }
+      if (typeof item.title !== 'string' || item.title.trim() === '') return []
+      const status = item.status === 'done' || item.status === 'in_progress' ? item.status : 'pending'
+      return [{ title: item.title, status }]
+    })
+  } catch {
+    return []
+  }
+}
+
+function saveTodos(runDir: string, todos: readonly TodoItem[]): void {
+  mkdirSync(runDir, { recursive: true })
+  writeFileSync(join(runDir, 'todos.json'), `${JSON.stringify(todos, null, 2)}\n`, 'utf8')
 }

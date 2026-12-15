@@ -441,7 +441,7 @@
 }
 .selectLabel { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .folder { display: flex; flex-direction: column; gap: 4px; border-radius: 14px; transition: background 0.15s ease; }
-.folder[data-drop] { background: var(--tl-accent-soft); outline: 1px dashed var(--tl-accent); }
+.folder[data-drop], .planItem[data-drop] { background: var(--tl-accent-soft); outline: 1px dashed var(--tl-accent); }
 .folderHead { display: flex; align-items: center; margin-top: 8px; }
 .folderHead .folderActions { opacity: 0; transition: opacity 0.15s ease; display: inline-flex; }
 .folderHead:hover .folderActions, .folderHead:focus-within .folderActions { opacity: 1; }

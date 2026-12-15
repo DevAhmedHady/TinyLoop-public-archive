@@ -1,5 +1,24 @@
 import type { Config } from '../config.js';
 
+export interface TodoItem {
+  title: string;
+  status: 'pending' | 'in_progress' | 'done';
+}
+
+export interface AskUserQuestion {
+  id: string;
+  question: string;
+  header?: string;
+  options?: { label: string; description?: string }[];
+  multiSelect?: boolean;
+}
+
+export interface AskUserAnswer {
+  id: string;
+  selected: string[];
+  custom?: string;
+}
+
 export interface ToolContext {
   /** Absolute working directory; tools never touch files outside it. */
   workdir: string;
@@ -13,6 +32,12 @@ export interface ToolContext {
   callLabel: string;
   /** Live pieces of a running command's output, for display only; the model still gets the capped result. */
   onOutput?: (text: string) => void;
+  /** Session checklist mutated by the `todo` tool. */
+  todos?: TodoItem[];
+  /** Delegate a focused sub-task to an isolated child session when sub-agents are enabled. */
+  runSubagent?: (task: string, readonly: boolean) => Promise<string>;
+  /** Ask the user interactive multiple-choice questions and wait for answers. */
+  askUser?: (questions: readonly AskUserQuestion[], signal: AbortSignal) => Promise<AskUserAnswer[]>;
 }
 
 export interface ToolResult {

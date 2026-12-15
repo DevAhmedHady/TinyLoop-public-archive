@@ -42,6 +42,10 @@
 - id: client-ui-plugin-recommendations
   disabled: true
 
+# TinyLoop: show only Chat and Changes tabs (no Trajectory tab).
+- id: ui-trajectory
+  disabled: true
+
 # TinyLoop (G3): the default agent preset runs every turn on TinyLoop's own
 # loop (`@deepseek-ai/dsh-agent-tinyloop`, a turn engine): its fixed prompt, six
 # tools, guards and exact request bytes. The preset mounts nothing because the

@@ -10,7 +10,7 @@
  * another TinyLoop plugin can fill a tab; with no occupant the views here show.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { InjectFace, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { TinyLoopPlanCheck, TinyLoopPlanFile, TinyLoopPlanRun } from '../types.ts'
 import { useCell, useSessionData, type Panels } from './data.ts'
@@ -42,6 +42,7 @@ export interface SidebarInjected {
   desk: DeskData
   workspaces: Source<WorkspaceListSnapshot>
   sessions: Source<{ readonly byId: Readonly<Record<string, SessionRow>> }>
+  panelInfo: Source<{ readonly activePanelId: string | null }>
   openSession: (sessionId: string) => void
   openPlans: (runId: string | null) => void
   startChat: (workspaceId: string | undefined, prompt?: string) => void
@@ -209,9 +210,21 @@ function RunningGroup(props: Props & { chats: ReturnType<typeof useChats> }) {
   )
 }
 
+/** Active session id when a chat is in the main view (null when a panel like Projects/Plans is open). */
+function useActiveSessionId(props: Props): string | null {
+  const activePanelId = useSource(props.panelInfo).activePanelId
+  const byId = useSource(props.sessions).byId
+  if (activePanelId !== null) return null
+  for (const [id, row] of Object.entries(byId)) {
+    if ((row.retainedBy?.mainView ?? 0) > 0) return id
+  }
+  return null
+}
+
 /** Chats: RUNNING, PROJECTS, then TODAY and EARLIER (archived chats are in History). */
 function ChatsSection(props: Props) {
   const chats = useChats(props).filter(chat => !chat.archived)
+  const activeSessionId = useActiveSessionId(props)
   const now = useNow(true, 60_000)
   const today = new Date(now).setHours(0, 0, 0, 0)
   const idle = chats.filter(chat => !chat.row.running)
@@ -228,7 +241,7 @@ function ChatsSection(props: Props) {
         <div key={group.label} className={css.group}>
           <span className={css.groupLabel}>{group.label}</span>
           {group.items.slice(0, 150).map(chat => (
-            <ChatRow key={chat.id} chat={chat} now={now} open={props.openSession} />
+            <ChatRow key={chat.id} chat={chat} now={now} active={chat.id === activeSessionId} open={props.openSession} />
           ))}
         </div>
       ))}
@@ -239,12 +252,20 @@ function ChatsSection(props: Props) {
   )
 }
 
+/** Drag-and-drop MIME type for moving a chat into a project or folder. */
+export const CHAT_DRAG_TYPE = 'application/x-tinyloop-chat'
+
 /** The projects (pinned first, then the most recently used), each opening its page. */
 function ProjectsGroup(props: Props) {
   const { panels, openProject } = props
   const store = useCell(panels.projects)
+  const selectedProject = useCell(panels.selectedProject)
+  const activePanelId = useSource(props.panelInfo).activePanelId
+  const activeProjectId = activePanelId === 'tinyloop-projects' ? selectedProject : null
   const byId = useSource(props.sessions).byId
+  const [dropId, setDropId] = useState<string | null>(null)
   useEffect(() => { if (panels.projects.get() === null) void panels.loadProjects() }, [panels])
+  const folders = store?.folders ?? []
   const projects = useMemo(() => {
     const last = (ids: readonly string[]) => ids.reduce((max, id) => Math.max(max, byId[id]?.updatedAt ?? 0), 0)
     return (store?.projects ?? [])
@@ -256,15 +277,72 @@ function ProjectsGroup(props: Props) {
       .sort((a, b) => Number(b.project.pinned) - Number(a.project.pinned)
         || b.last - a.last || a.project.name.localeCompare(b.project.name))
   }, [store, byId])
+
+  const chatDrop = (key: string, onDropChat: (sessionId: string) => void) => ({
+    onDragOver: (event: DragEvent) => {
+      if (!event.dataTransfer.types.includes(CHAT_DRAG_TYPE)) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+      setDropId(key)
+    },
+    onDragLeave: () => { setDropId(current => current === key ? null : current) },
+    onDrop: (event: DragEvent) => {
+      event.preventDefault()
+      setDropId(null)
+      const sessionId = event.dataTransfer.getData(CHAT_DRAG_TYPE)
+      if (sessionId !== '') onDropChat(sessionId)
+    },
+    'data-drop': dropId === key ? '' : undefined,
+  })
+
   return (
     <div className={css.group}>
       <span className={css.groupLabel}>
         PROJECTS
         <button type="button" className={css.groupAction} onClick={() => { openProject(null) }}>{projects.length === 0 ? 'New' : 'All'}</button>
       </span>
-      {projects.length === 0 && <div className={css.sideNote}>Group chats, folders, instructions and files.</div>}
+      {projects.length === 0 && folders.length === 0 && <div className={css.sideNote}>Group chats, folders, instructions and files.</div>}
+      {folders.map((folder) => {
+        const firstProject = projects.find(entry => entry.project.folderId === folder.id)?.project
+        return (
+          <button
+            key={folder.id}
+            type="button"
+            className={css.sideItem}
+            title="Drop a chat here to move it into this folder"
+            {...chatDrop(`folder:${folder.id}`, (sessionId) => {
+              if (firstProject !== undefined) {
+                void panels.assignChat(sessionId, firstProject.id)
+                return
+              }
+              void panels.createProject(folder.name, '').then(() => {
+                const created = panels.projects.get()?.projects.at(-1)
+                if (created === undefined) return
+                void panels.saveProject(created.id, { folderId: folder.id })
+                void panels.assignChat(sessionId, created.id)
+              })
+            })}
+            onClick={() => { openProject(firstProject?.id ?? null) }}
+          >
+            <span className={css.sideItemTitle}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              </svg>
+              <span className={css.clip}>{folder.name}</span>
+            </span>
+            <span className={css.sideItemMeta}>folder</span>
+          </button>
+        )
+      })}
       {projects.slice(0, 6).map(({ project, chats }) => (
-        <button key={project.id} type="button" className={css.sideItem} onClick={() => { openProject(project.id) }}>
+        <button
+          key={project.id}
+          type="button"
+          className={css.sideItem}
+          aria-current={project.id === activeProjectId ? 'page' : undefined}
+          {...chatDrop(`project:${project.id}`, (sessionId) => { void panels.assignChat(sessionId, project.id) })}
+          onClick={() => { openProject(project.id) }}
+        >
           <span className={css.sideItemTitle}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
@@ -296,7 +374,16 @@ function RunningCard({ panels, openSession, id, title, workspace, seconds }: Run
   const { data } = useSessionData(panels, id)
   const turn = data?.engine === true ? ` · turn ${data.stats.requests}` : ''
   return (
-    <button type="button" className={css.runCard} onClick={() => { openSession(id) }}>
+    <button
+      type="button"
+      className={css.runCard}
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.setData(CHAT_DRAG_TYPE, id)
+        event.dataTransfer.effectAllowed = 'move'
+      }}
+      onClick={() => { openSession(id) }}
+    >
       <span className={css.runTitle}><span className={css.pulseDot} /><span className={css.clip}>{title === '' ? 'New chat' : title}</span></span>
       <span className={css.runMeta}>{workspace}{turn} · {clock(Math.round(seconds))}</span>
       <span className={css.shimmer} aria-hidden="true" />
@@ -306,6 +393,7 @@ function RunningCard({ panels, openSession, id, title, workspace, seconds }: Run
 
 function HistorySection(props: Props) {
   const chats = useChats(props)
+  const activeSessionId = useActiveSessionId(props)
   const now = useNow(true, 60_000)
   const today = new Date(now).setHours(0, 0, 0, 0)
   const yesterday = today - 86_400_000
@@ -321,7 +409,7 @@ function HistorySection(props: Props) {
         <div key={group.label} className={css.group}>
           <span className={css.groupLabel}>{group.label}</span>
           {group.items.slice(0, 200).map(chat => (
-            <ChatRow key={chat.id} chat={chat} now={now} open={props.openSession} />
+            <ChatRow key={chat.id} chat={chat} now={now} active={chat.id === activeSessionId} open={props.openSession} />
           ))}
         </div>
       ))}
@@ -329,10 +417,31 @@ function HistorySection(props: Props) {
   )
 }
 
-function ChatRow({ chat, now, open }: { chat: ReturnType<typeof useChats>[number]; now: number; open: (sessionId: string) => void }) {
+function ChatRow({
+  chat,
+  now,
+  active,
+  open,
+}: {
+  chat: ReturnType<typeof useChats>[number]
+  now: number
+  active: boolean
+  open: (sessionId: string) => void
+}) {
   const onClick = useCallback(() => { open(chat.id) }, [open, chat.id])
   return (
-    <button type="button" className={css.sideItem} onClick={onClick} data-archived={chat.archived ? '' : undefined}>
+    <button
+      type="button"
+      className={css.sideItem}
+      aria-current={active ? 'page' : undefined}
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.setData(CHAT_DRAG_TYPE, chat.id)
+        event.dataTransfer.effectAllowed = 'move'
+      }}
+      onClick={onClick}
+      data-archived={chat.archived ? '' : undefined}
+    >
       <span className={css.sideItemTitle}>{chat.row.running && <span className={css.pulseDot} />}<span className={css.clip}>{chat.row.displayTitle === '' ? 'New chat' : chat.row.displayTitle}</span></span>
       <span className={css.sideItemMeta}>{chat.workspace}{chat.workspace === '' ? '' : ' · '}{ago(chat.row.updatedAt, now)}{chat.archived ? ' · archived' : ''}</span>
     </button>
@@ -478,6 +587,7 @@ export function PlanCheckResult({ check }: { check: TinyLoopPlanCheck | string }
 
 function SearchResults(props: Props & { query: string }) {
   const chats = useChats(props)
+  const activeSessionId = useActiveSessionId(props)
   const plans = useCell(props.panels.overview)?.plans ?? []
   const now = useNow(true, 60_000)
   const needle = props.query.toLowerCase()
@@ -489,7 +599,9 @@ function SearchResults(props: Props & { query: string }) {
       {chatHits.length > 0 && (
         <div className={css.group}>
           <span className={css.groupLabel}>CHATS</span>
-          {chatHits.map(chat => <ChatRow key={chat.id} chat={chat} now={now} open={props.openSession} />)}
+          {chatHits.map(chat => (
+            <ChatRow key={chat.id} chat={chat} now={now} active={chat.id === activeSessionId} open={props.openSession} />
+          ))}
         </div>
       )}
       {planHits.length > 0 && (

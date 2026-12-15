@@ -111,6 +111,12 @@ export interface TinyLoopWorkHours {
   readonly days: readonly TinyLoopDayWorkHours[]
 }
 
+/** One progress checkpoint recorded by the model via `todo`. */
+export interface TinyLoopTodoItem {
+  readonly title: string
+  readonly status: 'pending' | 'in_progress' | 'done'
+}
+
 /** Panel data of one session. */
 export interface TinyLoopSession {
   readonly sessionId: string
@@ -119,6 +125,7 @@ export interface TinyLoopSession {
   readonly workdir: TinyLoopWorkdir | null
   readonly stats: TinyLoopRunStats
   readonly workHours: TinyLoopWorkHours
+  readonly todos: readonly TinyLoopTodoItem[]
   readonly changes: readonly TinyLoopChangedFile[]
   readonly revision: number
 }
@@ -294,6 +301,12 @@ export interface TinyLoopBlockedPolicy {
   readonly extra: readonly string[]
 }
 
+/** Chat mode selector (Copilot-style). */
+export type TinyLoopChatMode = 'agent' | 'plan' | 'ask'
+
+/** Where session task checkpoints render (`inline` above composer or `sidebar` in Inspector). */
+export type TinyLoopTodoPlacement = 'inline' | 'sidebar'
+
 /** Engine facts for the Settings pages and the Thinking chip. */
 export interface TinyLoopEngineInfo {
   readonly version: string
@@ -301,6 +314,10 @@ export interface TinyLoopEngineInfo {
   readonly shell: string
   readonly thinking: 'off' | 'on'
   readonly thinkingField: string
+  readonly mode: TinyLoopChatMode
+  readonly subagents: boolean
+  readonly autoCompact: boolean
+  readonly todoPlacement: TinyLoopTodoPlacement
   readonly configSource: string
   readonly tools: readonly { readonly name: string; readonly description: string }[]
   readonly blocked: readonly string[]

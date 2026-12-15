@@ -38,6 +38,7 @@ export interface SessionRow {
   readonly blank: boolean
   readonly running: boolean
   readonly origin?: string
+  readonly retainedBy?: { readonly mainView?: number }
 }
 
 /** A snapshot source as dsh's client services expose it. */
@@ -67,6 +68,7 @@ export interface ProjectsInjected {
 type PageProps = PropsRuntime<'main'> & InjectFace<ProjectsInjected>
 
 const DRAG_TYPE = 'application/x-tinyloop-project'
+const CHAT_DRAG_TYPE = 'application/x-tinyloop-chat'
 const NO_FOLDER = ''
 
 /**
@@ -186,7 +188,9 @@ export function ProjectsPage({ panels, workspaces, sessions, openSession, newCha
 
   const dropProps = (folderId: string | null) => ({
     onDragOver: (event: DragEvent) => {
-      if (!event.dataTransfer.types.includes(DRAG_TYPE)) return
+      const hasProject = event.dataTransfer.types.includes(DRAG_TYPE)
+      const hasChat = event.dataTransfer.types.includes(CHAT_DRAG_TYPE)
+      if (!hasProject && !hasChat) return
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
       setDropTarget(folderId ?? NO_FOLDER)
@@ -195,8 +199,31 @@ export function ProjectsPage({ panels, workspaces, sessions, openSession, newCha
     onDrop: (event: DragEvent) => {
       event.preventDefault()
       setDropTarget(null)
-      const id = event.dataTransfer.getData(DRAG_TYPE)
-      if (id !== '') void panels.saveProject(id, { folderId }).then(report)
+      const projectId = event.dataTransfer.getData(DRAG_TYPE)
+      if (projectId !== '') {
+        void panels.saveProject(projectId, { folderId }).then(report)
+        return
+      }
+      const chatId = event.dataTransfer.getData(CHAT_DRAG_TYPE)
+      if (chatId === '') return
+      if (folderId === null) {
+        void panels.assignChat(chatId, null).then(report)
+        return
+      }
+      const target = views.find(v => v.project.folderId === folderId)?.project
+      if (target !== undefined) {
+        void panels.assignChat(chatId, target.id).then(report)
+        return
+      }
+      const folder = folders.find(f => f.id === folderId)
+      if (folder === undefined) return
+      void panels.createProject(folder.name, '').then((err) => {
+        if (err !== null) { report(err); return }
+        const created = panels.projects.get()?.projects.at(-1)
+        if (created === undefined) return
+        void panels.saveProject(created.id, { folderId }).then(report)
+        void panels.assignChat(chatId, created.id).then(report)
+      })
     },
     'data-drop': dropTarget === (folderId ?? NO_FOLDER) ? '' : undefined,
   })
@@ -207,10 +234,27 @@ export function ProjectsPage({ panels, workspaces, sessions, openSession, newCha
       type="button"
       className={css.planItem}
       data-on={view === selected ? '' : undefined}
+      data-drop={dropTarget === `project:${view.project.id}` ? '' : undefined}
       draggable
       onDragStart={(event) => {
         event.dataTransfer.setData(DRAG_TYPE, view.project.id)
         event.dataTransfer.effectAllowed = 'move'
+      }}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes(CHAT_DRAG_TYPE)) return
+        event.preventDefault()
+        event.stopPropagation()
+        event.dataTransfer.dropEffect = 'move'
+        setDropTarget(`project:${view.project.id}`)
+      }}
+      onDragLeave={() => { setDropTarget(current => current === `project:${view.project.id}` ? null : current) }}
+      onDrop={(event) => {
+        if (!event.dataTransfer.types.includes(CHAT_DRAG_TYPE)) return
+        event.preventDefault()
+        event.stopPropagation()
+        setDropTarget(null)
+        const chatId = event.dataTransfer.getData(CHAT_DRAG_TYPE)
+        if (chatId !== '') void panels.assignChat(chatId, view.project.id).then(report)
       }}
       onClick={() => { panels.selectedProject.set(view.project.id) }}
     >
@@ -532,8 +576,19 @@ function ProjectDetail({ view, folders, registered, panels, now, openSession, ne
             {view.chats.length === 0
               ? <div className={css.note} style={{ padding: '6px 0' }}>No chats yet. Start one here, or use Move to project in a chat's menu.</div>
               : view.chats.map(chat => (
-                <div key={chat.id} className={`${css.row} ${css.rowButton}`} role="button" tabIndex={0}
-                  onClick={() => { openSession(chat.id) }} onKeyDown={(event) => { if (event.key === 'Enter') openSession(chat.id) }}>
+                <div
+                  key={chat.id}
+                  className={`${css.row} ${css.rowButton}`}
+                  role="button"
+                  tabIndex={0}
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData(CHAT_DRAG_TYPE, chat.id)
+                    event.dataTransfer.effectAllowed = 'move'
+                  }}
+                  onClick={() => { openSession(chat.id) }}
+                  onKeyDown={(event) => { if (event.key === 'Enter') openSession(chat.id) }}
+                >
                   {chat.session.running && <span className={`${css.dot} ${css.dotBusy}`} />}
                   <span className={`${css.grow} ${css.ellipsis}`}>{chat.session.displayTitle}</span>
                   {chat.folder !== undefined && view.folders.length > 1 && <span className={css.chip}>{chat.folder.title}</span>}

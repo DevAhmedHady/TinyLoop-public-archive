@@ -3,6 +3,8 @@
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { useCell, useSessionData, type Panels } from './data.ts'
+import type { DeskData } from './desk.ts'
+import { TodoCheckpoints } from './Chat.tsx'
 import { selectViewTab } from './dom.ts'
 import { decimalHours, gib, percent, tokens, workDuration } from './format.ts'
 import { serverName, tierShare } from './ServerCard.tsx'
@@ -11,6 +13,7 @@ import css from './tl.module.css'
 /** Registration share. */
 export interface InspectorInjected {
   panels: Panels
+  desk: DeskData
 }
 
 type Props = PropsRuntime<'sidebar.right.pane.tab'> & InjectFace<InspectorInjected>
@@ -20,7 +23,7 @@ type Props = PropsRuntime<'sidebar.right.pane.tab'> & InjectFace<InspectorInject
  * @param props - session id and panel data.
  * @returns the inspector.
  */
-export function Inspector({ sessionId, panels }: Props) {
+export function Inspector({ sessionId, panels, desk }: Props) {
   const { data, requests } = useSessionData(panels, sessionId)
   const server = useCell(panels.overview)?.server ?? null
   const stats = data?.stats
@@ -43,6 +46,7 @@ export function Inspector({ sessionId, panels }: Props) {
 
   return (
     <div className={css.inspector}>
+      <TodoCheckpoints panels={panels} desk={desk} sessionId={sessionId} placement="sidebar" />
       <div className={css.section}>Context</div>
       {stats === undefined || stats.requests === 0
         ? <div className={css.note}>Nothing sent yet. Token counts appear after the first request.</div>

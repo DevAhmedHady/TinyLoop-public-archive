@@ -9,7 +9,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-client-ui-tinyloop/remote'
 import type {
-  TinyLoopEngineInfo, TinyLoopFolderInfo, TinyLoopLiveShell, TinyLoopPlanCheck, TinyLoopPlanFile, TinyLoopRouteInfo, TinyLoopRouteTest,
+  TinyLoopChatMode, TinyLoopEngineInfo, TinyLoopFolderInfo, TinyLoopLiveShell,
+  TinyLoopPlanCheck, TinyLoopPlanFile, TinyLoopRouteInfo, TinyLoopRouteTest, TinyLoopTodoPlacement,
 } from '../types.ts'
 import { Cell, useCell } from './data.ts'
 
@@ -150,6 +151,57 @@ export class DeskData {
       for (const [, cell] of this.engineCache) {
         const prev = cell.get()
         if (prev !== null) cell.set({ ...prev, thinking: value.thinking })
+      }
+    }
+    return null
+  }
+
+  /**
+   * Save the active chat mode (`agent`, `plan`, or `ask`) and refresh cached engine info.
+   * @param mode - desired mode.
+   * @returns an error message, or null on success.
+   */
+  async saveMode(mode: TinyLoopChatMode): Promise<string | null> {
+    const { value, error } = await this.call(() => this.ctx.remote.tinyloopPanels.saveMode(mode))
+    if (error !== undefined) return error
+    if (value !== undefined) {
+      for (const [, cell] of this.engineCache) {
+        const prev = cell.get()
+        if (prev !== null) cell.set({ ...prev, mode: value.mode })
+      }
+    }
+    return null
+  }
+
+  /**
+   * Toggle optional sub-agent delegation and refresh cached engine info.
+   * @param enabled - true to enable sub-agents.
+   * @returns an error message, or null on success.
+   */
+  async saveSubagents(enabled: boolean): Promise<string | null> {
+    const { value, error } = await this.call(() => this.ctx.remote.tinyloopPanels.saveSubagents(enabled))
+    if (error !== undefined) return error
+    if (value !== undefined) {
+      for (const [, cell] of this.engineCache) {
+        const prev = cell.get()
+        if (prev !== null) cell.set({ ...prev, subagents: value.subagents })
+      }
+    }
+    return null
+  }
+
+  /**
+   * Save where session task checkpoints appear (`inline` or `sidebar`) and refresh cached engine info.
+   * @param placement - desired placement.
+   * @returns an error message, or null on success.
+   */
+  async saveTodoPlacement(placement: TinyLoopTodoPlacement): Promise<string | null> {
+    const { value, error } = await this.call(() => this.ctx.remote.tinyloopPanels.saveTodoPlacement(placement))
+    if (error !== undefined) return error
+    if (value !== undefined) {
+      for (const [, cell] of this.engineCache) {
+        const prev = cell.get()
+        if (prev !== null) cell.set({ ...prev, todoPlacement: value.todoPlacement })
       }
     }
     return null

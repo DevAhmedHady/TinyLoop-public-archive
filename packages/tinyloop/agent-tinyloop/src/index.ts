@@ -16,6 +16,8 @@ import type {} from '@deepseek-ai/dsh-llm-pi-ai'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { resolveRgPath } from '@deepseek-ai/dsh-util-ripgrep'
 import { createTinyLoopEngine } from './engine-turn.ts'
+import { registerTinyLoopCommands } from './commands.ts'
+import { ConversationStore } from './store.ts'
 import { DEFAULT_CONFIG } from 'tinyloop/src/config.ts'
 import { prefixFor } from 'tinyloop/src/prefix.ts'
 
@@ -39,7 +41,10 @@ export { computeWorkHours, DEFAULT_IDLE_GAP_MS, type DayWorkHours, type RequestR
 export type { ChangedFile, WorkdirInfo } from './changes.ts'
 export type { PlanActivity, PlanRunView, PlanStepInfo, PlanStepResult } from './plan-runs.ts'
 export { parseProjects, ProjectError, ProjectStore, type Project, type ProjectFileInfo, type ProjectFolder, type ProjectPatch, type ProjectsState } from './projects.ts'
-export { Desk, type BlockedPolicy, type BlockedPolicyView, type EngineInfo, type FolderInfo, type LiveShell, type PlanCheck, type PlanFile, type RouteInfo, type RouteTest } from './desk.ts'
+export {
+  Desk, type BlockedPolicy, type BlockedPolicyView, type EngineInfo, type FolderInfo,
+  type LiveShell, type PlanCheck, type PlanFile, type RouteInfo, type RouteTest, type TodoPlacement,
+} from './desk.ts'
 
 /** TinyLoop's frozen prefix hash, as the CLI reports it. */
 export const PREFIX_SHA256 = PREFIX.sha256
@@ -69,7 +74,7 @@ export interface Config {
 /** Runtime schema. */
 export const Config: z<Config> = z.object({
   preset: z.string().default('tinyloop'),
-  maxTurns: z.natural().min(1).default(60),
+  maxTurns: z.natural().min(1).default(200),
   tokenBudget: z.natural().min(1000).default(100000),
   wallClockS: z.natural().min(10).default(3600),
   dataDir: z.string().default(''),
@@ -86,10 +91,12 @@ export function apply(ctx: Context, config: Config): void {
   const runFiles = new RunFiles(join(dataDir, 'runs'), config.maxTurns)
   const planRuns = new PlanRuns(dataDir)
   const projects = new ProjectStore(dataDir)
+  const store = new ConversationStore(join(dataDir, 'sessions'))
   const limits = { maxTurns: config.maxTurns, tokenBudget: config.tokenBudget, wallClockS: config.wallClockS }
   const desk = new Desk(ctx, limits, ENGINE_VERSION, dataDir)
   const hub = new TinyLoopHub(ctx, runFiles, planRuns, config.statusProvider, projects, desk)
   ctx.provide('tinyloop', hub)
+  registerTinyLoopCommands(ctx, { desk, store, runFiles, dataDir, rgPath: resolveRgPath })
   const engine = createTinyLoopEngine(ctx, {
     preset: config.preset,
     limits,
@@ -99,6 +106,8 @@ export function apply(ctx: Context, config: Config): void {
     planRuns,
     projects,
     desk,
+    store,
+    contextWindow: () => hub.serverStatus().then(status => status?.contextWindow ?? null).catch(() => null),
     onActivity: (sessionId) => { hub.noteActivity(sessionId) },
     onWorkdir: (sessionId, workdir) => { hub.noteWorkdir(sessionId, workdir) },
   })

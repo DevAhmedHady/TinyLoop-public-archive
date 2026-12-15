@@ -12,7 +12,10 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-tool/client'
 import type { Panels } from './data.ts'
 import type { DeskData } from './desk.ts'
-import { EditToolRow, FollowUpHint, OpenInButtons, ReadToolRow, SearchToolRow, ShellToolRow, ThinkingChip } from './Chat.tsx'
+import {
+  EditToolRow, ExtraToolRow, FollowUpHint, ModeChip, ModelMenuToggles, OpenInButtons,
+  ReadToolRow, SearchToolRow, ShellToolRow, TodoCheckpoints, TodoToolRow,
+} from './Chat.tsx'
 import { AgentsChip, HeroFolders } from './Hero.tsx'
 import type { ProjectsInjected, Source } from './Projects.tsx'
 import { AboutIcon, AboutPage, KeyboardIcon, KeyboardPage, LimitsIcon, LimitsPage, ToolsIcon, ToolsPage } from './SettingsPages.tsx'
@@ -35,6 +38,11 @@ const TOOL_VIEWS = [
   ['edit', EditToolRow],
   ['write', EditToolRow],
   ['shell', ShellToolRow],
+  ['list', ExtraToolRow],
+  ['fetch', ExtraToolRow],
+  ['todo', TodoToolRow],
+  ['subagent', ExtraToolRow],
+  ['ask_user', ExtraToolRow],
 ] as const
 
 const SETTINGS_PAGES = [
@@ -61,7 +69,7 @@ export function registerRedesign(ctx: Context, deps: RedesignDeps): void {
       id: 'tinyloop-sidebar-top',
       children: { 'tinyloop.sidebar.section': { kind: 'keyed', scope: 'root' } },
       inject: () => ({
-        panels, desk, workspaces: workspaces.list, sessions: sessions.list,
+        panels, desk, workspaces: workspaces.list, sessions: sessions.list, panelInfo: ctx.layout.panelInfo,
         openSession, openPlans: deps.openPlans, startChat: deps.startChat, openProject: deps.openProject,
       }),
     }, SidebarTop))
@@ -95,6 +103,13 @@ export function registerRedesign(ctx: Context, deps: RedesignDeps): void {
 
     ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
       name: 'conversation.composer.dock',
+      id: 'tinyloop-todos',
+      order: -10,
+      inject: (sessionId: SessionId) => ({ panels, desk, sessionId }),
+    }, TodoCheckpoints))
+
+    ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+      name: 'conversation.composer.dock',
       id: 'tinyloop-follow-up',
       inject: (sessionId: SessionId) => ({ sessions: sessions.list, sessionId }),
     }, FollowUpHint))
@@ -109,10 +124,29 @@ export function registerRedesign(ctx: Context, deps: RedesignDeps): void {
 
   ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
     name: 'conversation.input.left',
-    id: 'tinyloop-thinking',
-    order: 50,
+    id: 'tinyloop-mode',
+    order: 30,
     inject: (sessionId: SessionId) => ({ panels, desk, sessionId }),
-  }, ThinkingChip))
+  }, ModeChip))
+
+  const modelSlots = ctx.get('slots') as {
+    inject(name: string, fn: () => () => void): void
+    register(
+      meta: {
+        name: string
+        id: string
+        order: number
+        inject: (sessionId: SessionId) => { panels: Panels; desk: DeskData; sessionId: SessionId }
+      },
+      component: typeof ModelMenuToggles,
+    ): () => void
+  } | undefined
+  modelSlots?.inject('conversation.input.model.options', () => modelSlots.register({
+    name: 'conversation.input.model.options',
+    id: 'tinyloop-model-options',
+    order: 10,
+    inject: (sessionId: SessionId) => ({ panels, desk, sessionId }),
+  }, ModelMenuToggles))
 
   for (const [key, view] of TOOL_VIEWS) {
     ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({

@@ -27,7 +27,7 @@ import { PlansPage } from './Plans.tsx'
 import { ProjectsIcon, ProjectsPage, type ProjectsInjected } from './Projects.tsx'
 import { LocalServers, NinferCardStatus } from './Settings.tsx'
 import { TINYLOOP_TOKENS } from './theme.ts'
-import { ChangesView, HeaderInfo, InspectorButton, RawRequestsView } from './Views.tsx'
+import { ChangesView, HeaderInfo } from './Views.tsx'
 import './tinyloop.css'
 import './redesign.css'
 
@@ -39,7 +39,6 @@ const PLANS_PANEL = 'tinyloop-plans'
 const PROJECTS_PANEL = 'tinyloop-projects'
 const INSPECTOR_KIND = 'tinyloop-inspector'
 /** First-open width of the right panel when the inspector opens it (the design's column). */
-const INSPECTOR_WIDTH = 320
 /** Row id of the NInfer provider route (apps/desktop-host/cordis.patch.yml). */
 const NINFER_ROW = 'llm-pi-ai-ninfer'
 const PI_AI_NS = 'llm-pi-ai'
@@ -109,23 +108,9 @@ function registerPanels(ctx: Context): void {
   ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({
     name: 'conversation.session.header.actions', id: 'tinyloop-workdir', order: 5, inject: injected,
   }, HeaderInfo))
-  ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
-    name: 'conversation.session.header.utilities', id: 'tinyloop-inspector', order: -5,
-    inject: (sessionId: SessionId) => ({
-      panels,
-      toggleInspector: () => {
-        // The design's inspector column is narrow; this applies only until the user drags the panel.
-        ctx.layout.preferRightbar(INSPECTOR_WIDTH)
-        ctx.sidebarRight.openTabIn(sessionId, INSPECTOR_KIND)
-      },
-    }),
-  }, InspectorButton))
   ctx.slots.inject('conversation.view', () => ctx.slots.register({
     name: 'conversation.view', id: 'tinyloop-changes', order: 1, label: () => 'Changes', inject: injected,
   }, ChangesView))
-  ctx.slots.inject('conversation.view', () => ctx.slots.register({
-    name: 'conversation.view', id: 'tinyloop-raw', order: 2, label: () => 'Raw requests', inject: injected,
-  }, RawRequestsView))
 
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: ID, kind: INSPECTOR_KIND, keepMounted: true, priority: 'builtin',

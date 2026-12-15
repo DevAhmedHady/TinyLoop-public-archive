@@ -110,10 +110,9 @@ div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] { alig
 /* The header element itself has a definite width (the slot wrapper above the tabs is display: contents). */
 header:has([data-conversation-tabs]) { container: tl-header / inline-size; }
 div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] { justify-content: flex-end; }
-@container tl-header (min-width: 560px) {
-  /* 412 px is what the fold rule needs for three tabs; the pill itself is about 260 px, so the box
-     reaches 130 px back over the title column, and only the tabs take clicks. */
-  header div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] { min-width: 412px; margin-left: -130px !important; pointer-events: none;
+@container tl-header (min-width: 440px) {
+  /* 292 px keeps both Chat and Changes on the row without folding into More. */
+  header div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] { min-width: 292px; margin-left: -48px !important; pointer-events: none;
     display: flex !important; justify-content: flex-end !important; }
   header div:has(> [class*="_tabs"] > [data-conversation-tabs]) > [class*="_tabs"] > * { pointer-events: auto; }
 }

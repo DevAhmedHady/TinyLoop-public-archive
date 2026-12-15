@@ -14,7 +14,8 @@ import type {} from '@deepseek-ai/dsh-api-remote-access'
 import type {
   TinyLoopLocalServer, TinyLoopOverview, TinyLoopProjectFile, TinyLoopProjectFolder, TinyLoopProjectPatch, TinyLoopProjects,
   TinyLoopProject, TinyLoopRequest, TinyLoopServerStatus, TinyLoopSession, TinyLoopWorkHours,
-  TinyLoopEngineInfo, TinyLoopFolderInfo, TinyLoopLiveShell, TinyLoopPlanCheck, TinyLoopPlanFile, TinyLoopRouteInfo, TinyLoopRouteTest,
+  TinyLoopEngineInfo, TinyLoopChatMode, TinyLoopFolderInfo, TinyLoopLiveShell,
+  TinyLoopPlanCheck, TinyLoopPlanFile, TinyLoopRouteInfo, TinyLoopRouteTest, TinyLoopTodoPlacement,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -388,6 +389,45 @@ export class TinyLoopPanelsService extends TypertRemoteService {
   async saveThinking(thinking: 'on' | 'off'): Promise<TinyLoopEngineInfo> {
     return this.guard(() => {
       this.ctx.tinyloop.desk.saveThinking(thinking)
+      return Promise.resolve(this.ctx.tinyloop.desk.engineInfo(null, true))
+    })
+  }
+
+  /**
+   * Switch chat mode (`agent`, `plan`, or `ask`) and return updated engine facts.
+   * @param mode - desired mode.
+   * @returns refreshed engine facts.
+   */
+  @Remote
+  async saveMode(mode: TinyLoopChatMode): Promise<TinyLoopEngineInfo> {
+    return this.guard(() => {
+      this.ctx.tinyloop.desk.saveMode(mode)
+      return Promise.resolve(this.ctx.tinyloop.desk.engineInfo(null, true))
+    })
+  }
+
+  /**
+   * Toggle optional sub-agent delegation and return updated engine facts.
+   * @param enabled - true to enable sub-agents, false to disable.
+   * @returns refreshed engine facts.
+   */
+  @Remote
+  async saveSubagents(enabled: boolean): Promise<TinyLoopEngineInfo> {
+    return this.guard(() => {
+      this.ctx.tinyloop.desk.saveSubagents(enabled)
+      return Promise.resolve(this.ctx.tinyloop.desk.engineInfo(null, true))
+    })
+  }
+
+  /**
+   * Save where session task checkpoints appear (`inline` or `sidebar`).
+   * @param placement - desired placement.
+   * @returns refreshed engine facts.
+   */
+  @Remote
+  async saveTodoPlacement(placement: TinyLoopTodoPlacement): Promise<TinyLoopEngineInfo> {
+    return this.guard(() => {
+      this.ctx.tinyloop.desk.saveTodoPlacement(placement)
       return Promise.resolve(this.ctx.tinyloop.desk.engineInfo(null, true))
     })
   }

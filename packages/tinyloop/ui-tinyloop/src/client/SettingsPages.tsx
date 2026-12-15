@@ -99,7 +99,10 @@ export function ToolsPage({ desk }: Props) {
   }
 
   return (
-    <Page title="Tools & shell" intro="The model gets six tools. Their definitions are part of the frozen request prefix, so they never change between requests.">
+    <Page
+      title="Tools & shell"
+      intro="The model gets eleven built-in tools. Their definitions are part of the frozen request prefix, so they stay cached."
+    >
       {info === null ? <p className={css.pageIntro}>Loading…</p> : (
         <>
           <h3 className={css.groupHead}>TOOLS</h3>
@@ -114,6 +117,22 @@ export function ToolsPage({ desk }: Props) {
             ['Timeout', `${info.shellTimeoutS.default} s by default, at most ${info.shellTimeoutS.max} s per command`],
             ['Pagers', 'off (git and other pagers print straight to the output)'],
             ['Output', 'the last 200 lines or 8,000 characters; the rest goes to a file in the run folder'],
+            [
+              'Task list',
+              <button
+                key="todo-placement"
+                type="button"
+                className={css.smallButton}
+                disabled={busy}
+                onClick={() => {
+                  const next = info.todoPlacement === 'sidebar' ? 'inline' : 'sidebar'
+                  setBusy(true)
+                  void desk.saveTodoPlacement(next).finally(() => { setBusy(false) })
+                }}
+              >
+                {info.todoPlacement === 'sidebar' ? 'Right sidebar' : 'Inline in chat'}
+              </button>,
+            ],
           ]} />
           <div className={css.groupHeadRow}>
             <h3 className={css.groupHead}>BLOCKED COMMANDS</h3>
@@ -196,7 +215,7 @@ export function LimitsPage({ desk }: Props) {
           <Rows rows={[
             ['Model requests', String(info.limits.maxTurns)],
             ['Token budget', `${tokens(info.limits.tokenBudget)} per request (prompt + output)`],
-            ['Auto-compact', 'summarizes older history at 80% of token budget'],
+            ['Auto-compact', `${info.autoCompact ? 'on' : 'off'} · summarizes at 80% of token budget (/autocompact)`],
             ['Wall clock', `${Math.round(info.limits.wallClockS / 60)} min`],
             ['Repeats', 'stops after 5 identical calls, or 6 rewordings of one command'],
           ]} />

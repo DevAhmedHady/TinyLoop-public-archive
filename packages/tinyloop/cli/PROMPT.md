@@ -4,9 +4,9 @@ Generated from `src/prefix.ts` by `npm run prompt-md`; do not edit by hand. A un
 
 Prefix SHA-256 (tools JSON + newline + system message JSON, the same formula as `bench/proxy/analyze.mjs`):
 
-`b86f1d3f78cf97ab5257438ff386d7e0936e216393ab6ea79c192ea5160ce220`
+`60a8f428ae842f3fa26176d7a29e5919b262245299912123e6425d87873c2914`
 
-Size: system message 734 characters, tools 1869 characters.
+Size: system message 734 characters, tools 3846 characters.
 
 ## Measured tokens
 
@@ -55,20 +55,40 @@ Rules:
 {"type":"function","function":{"name":"shell","description":"Run a PowerShell command in the working directory. Returns output and exit code.","parameters":{"type":"object","properties":{"command":{"type":"string"},"timeout_s":{"type":"integer","description":"Default 120, max 600"}},"required":["command"]}}}
 ```
 
+```json
+{"type":"function","function":{"name":"list","description":"List files and directories inside a folder (default ., depth 2).","parameters":{"type":"object","properties":{"path":{"type":"string"},"depth":{"type":"integer","description":"Max depth 1..4 (default 2)"}},"required":[]}}}
+```
+
+```json
+{"type":"function","function":{"name":"fetch","description":"Fetch a web page or documentation URL (http/https) as plain text.","parameters":{"type":"object","properties":{"url":{"type":"string"},"max_chars":{"type":"integer","description":"Default 8000, max 16000"}},"required":["url"]}}}
+```
+
+```json
+{"type":"function","function":{"name":"todo","description":"Update the session task checklist (items: [{title, status: pending|in_progress|done}]).","parameters":{"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"title":{"type":"string"},"status":{"type":"string","enum":["pending","in_progress","done"]}},"required":["title","status"]}}},"required":["items"]}}}
+```
+
+```json
+{"type":"function","function":{"name":"subagent","description":"Delegate a focused research or sub-task to an isolated child agent so the main thread stays lean. Only available when Sub-agents are enabled.","parameters":{"type":"object","properties":{"task":{"type":"string"},"readonly":{"type":"boolean","description":"Default true (read-only research)"}},"required":["task"]}}}
+```
+
+```json
+{"type":"function","function":{"name":"ask_user","description":"Ask the user interactive multiple-choice questions with clickable options instead of listing numbered options in prose.","parameters":{"type":"object","properties":{"questions":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"question":{"type":"string"},"header":{"type":"string"},"options":{"type":"array","items":{"type":"object","properties":{"label":{"type":"string"},"description":{"type":"string"}},"required":["label"]}},"multi_select":{"type":"boolean"}},"required":["id","question"]}}},"required":["questions"]}}}
+```
+
 ## Other operating systems and shells
 
 The prompt above is the one for Windows with Windows PowerShell (`shell: powershell`, the Windows default). With another OS or `shell` setting, exactly two strings change: in the first line of the system prompt, "on Windows" names the OS and "runs PowerShell" names the shell; in the shell tool, "Run a PowerShell command" names the shell. Everything else is the same bytes. Each pair has its own fixed prefix:
 
 | OS | shell setting | shell named in the prompt | Prefix SHA-256 |
 |---|---|---|---|
-| Windows | pwsh | PowerShell 7 | `0bfab9b8ca0956e48b1fae940a68ead4f8d4628e2d83cbe2a17b40fbe2c4c364` |
-| Windows | bash | bash (Git Bash) | `5afd11c03a5ac625b688386dc6dfcff2f5eb80c8a994b08f27cafb94062732d8` |
-| Windows | sh | POSIX sh | `a6588afa9ffbe6a1b9ce270dd8fde23b12848083fc8c074088fd8cd186e265fe` |
-| Linux | powershell | PowerShell | `3f039719f26d3570a18b34079822a44e68af64273d53905af205ac4f7432c665` |
-| Linux | pwsh | PowerShell 7 | `18330e5aa369222db9042d452c1040981743d2a5a71a21d149deec6b206c24ab` |
-| Linux | bash | bash | `f22646dc8df647e80e34f0d42df31afa67cdea247c4cfc45f52773360faf5adb` |
-| Linux | sh | POSIX sh | `383338fb058bbc8a76770d778f7665d90fdeb33472c501ca861e9fec26331538` |
-| macOS | powershell | PowerShell | `83f0a01c4deb9317ad52e1add305c0ca0f1d32fe126af1e894e27989f9552f3c` |
-| macOS | pwsh | PowerShell 7 | `af478c3864bc2c09b0e605bf6a1ea83d87aabf25c73261b40291d7414282501b` |
-| macOS | bash | bash | `3a0ae5b62e7811b3126797784d2a27f03a81bf5ff76c8d1f0994176441bb207f` |
-| macOS | sh | POSIX sh | `793c045486931155d1eac1e556d6a3bbfa44b27e888d78907cb02d854ef789de` |
+| Windows | pwsh | PowerShell 7 | `ba9c25e101bbc26c4c74b1afe33f3c9700c1d6111bbff817404480072f0317b1` |
+| Windows | bash | bash (Git Bash) | `17cc6634dff3ea93505d4ce20b2b9122032efcdb6934a3dece1550d452c32f2f` |
+| Windows | sh | POSIX sh | `e5e804d156be472ae64744c1f4c13a50893a0457d0b2b287b32b8d6156081871` |
+| Linux | powershell | PowerShell | `c94e32eec269105fd0166d35dcf3628c4147bc0869bdb111aab3d5806cbf6e22` |
+| Linux | pwsh | PowerShell 7 | `0442102ac3ae4391e1df817da64198077df29ba5c19b1e8cfced9c99b7d341f5` |
+| Linux | bash | bash | `d0131a7e649da1f3018d3ee1c47fa01e98d30560c0ff679173e4a48485995c83` |
+| Linux | sh | POSIX sh | `33fede2a4ab27408549bc8a6055176aa99a8b9323c7a58c7fe5577c0ced13fb7` |
+| macOS | powershell | PowerShell | `31faa4ae93bd6c83297f3924cf63d10fbf0c7edd3e3e0a4d45c1518a1cbb4d90` |
+| macOS | pwsh | PowerShell 7 | `b9111c87b1c3bb1e035e4882a16a626aa40c3f037055de9112245ed8ddaa894d` |
+| macOS | bash | bash | `b10432dd8556a4e553a237c31a5d452aef102a3449f7621161644808c5228312` |
+| macOS | sh | POSIX sh | `3a015dadb69a697ae29c178e2ecf8dd14ee93758adb0ae4d5865375f3bcbc7be` |

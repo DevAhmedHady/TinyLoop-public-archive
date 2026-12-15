@@ -19,6 +19,7 @@ import type { PlanRuns, PlanRunView } from './plan-runs.ts'
 import type { ProjectStore } from './projects.ts'
 import type { Desk } from './desk.ts'
 import { ServerProbe, type ServerStatus } from './server-status.ts'
+import type { TodoItem } from 'tinyloop/src/tools/types.ts'
 import type { RequestRecord, RunFiles, RunStats, WorkHoursReport } from './stats.ts'
 
 /** This machine's TinyLoop prefix: its OS and default shell (TinyLoop src/prefix.ts prefixFor). */
@@ -39,6 +40,7 @@ export interface SessionPanelData {
   readonly workdir: WorkdirInfo | null
   readonly stats: RunStats
   readonly workHours: WorkHoursReport
+  readonly todos: readonly TodoItem[]
   readonly changes: readonly ChangedFile[]
   /** Bumped on every engine response for the session. */
   readonly revision: number
@@ -105,6 +107,24 @@ export class TinyLoopHub {
     return join(this.runFiles.dir(sessionId), 'transcript.jsonl')
   }
 
+  private todosOf(sessionId: string): readonly TodoItem[] {
+    try {
+      const file = join(this.runFiles.dir(sessionId), 'todos.json')
+      if (!existsSync(file)) return []
+      const raw = JSON.parse(readFileSync(file, 'utf8')) as unknown
+      if (!Array.isArray(raw)) return []
+      return raw.flatMap((entry): TodoItem[] => {
+        if (typeof entry !== 'object' || entry === null) return []
+        const item = entry as { title?: unknown; status?: unknown }
+        if (typeof item.title !== 'string' || item.title.trim() === '') return []
+        const status = item.status === 'done' || item.status === 'in_progress' ? item.status : 'pending'
+        return [{ title: item.title, status }]
+      })
+    } catch {
+      return []
+    }
+  }
+
   async session(sessionId: string): Promise<SessionPanelData> {
     const workdir = this.workdirOf(sessionId)
     const stats = this.runFiles.stats(sessionId)
@@ -114,6 +134,7 @@ export class TinyLoopHub {
       workdir: workdir === undefined ? null : await workdirInfo(workdir),
       stats,
       workHours: this.runFiles.workHours([sessionId]),
+      todos: this.todosOf(sessionId),
       changes: workdir === undefined ? [] : await changedFiles(this.transcript(sessionId), workdir),
       revision: this.revisions.get(sessionId) ?? 0,
     }

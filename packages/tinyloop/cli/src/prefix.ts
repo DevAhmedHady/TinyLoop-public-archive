@@ -47,7 +47,7 @@ const RULES = [
 
 export const SYSTEM_PROMPT = systemPromptFor('Windows', 'powershell');
 
-export const TOOL_NAMES = ['read', 'write', 'edit', 'grep', 'glob', 'shell'] as const;
+export const TOOL_NAMES = ['read', 'write', 'edit', 'grep', 'glob', 'shell', 'list', 'fetch', 'todo', 'subagent', 'ask_user'] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 /** Literal tools JSON, fixed order. Edit with care: these bytes are the cache key. */
@@ -64,6 +64,11 @@ const TOOLS_JSON_TEMPLATE =
     '{"type":"function","function":{"name":"grep","description":"Search file contents with a regular expression (ripgrep). Returns path:line:text.","parameters":{"type":"object","properties":{"pattern":{"type":"string"},"path":{"type":"string","description":"File or folder (default .)"},"glob":{"type":"string","description":"Filter files, e.g. *.cs"}},"required":["pattern"]}}}',
     '{"type":"function","function":{"name":"glob","description":"List files matching a glob pattern, e.g. src/**/*.ts.","parameters":{"type":"object","properties":{"pattern":{"type":"string"}},"required":["pattern"]}}}',
     '{"type":"function","function":{"name":"shell","description":"Run a {shell} command in the working directory. Returns output and exit code.","parameters":{"type":"object","properties":{"command":{"type":"string"},"timeout_s":{"type":"integer","description":"Default 120, max 600"}},"required":["command"]}}}',
+    '{"type":"function","function":{"name":"list","description":"List files and directories inside a folder (default ., depth 2).","parameters":{"type":"object","properties":{"path":{"type":"string"},"depth":{"type":"integer","description":"Max depth 1..4 (default 2)"}},"required":[]}}}',
+    '{"type":"function","function":{"name":"fetch","description":"Fetch a web page or documentation URL (http/https) as plain text.","parameters":{"type":"object","properties":{"url":{"type":"string"},"max_chars":{"type":"integer","description":"Default 8000, max 16000"}},"required":["url"]}}}',
+    '{"type":"function","function":{"name":"todo","description":"Update the session task checklist (items: [{title, status: pending|in_progress|done}]).","parameters":{"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"title":{"type":"string"},"status":{"type":"string","enum":["pending","in_progress","done"]}},"required":["title","status"]}}},"required":["items"]}}}',
+    '{"type":"function","function":{"name":"subagent","description":"Delegate a focused research or sub-task to an isolated child agent so the main thread stays lean. Only available when Sub-agents are enabled.","parameters":{"type":"object","properties":{"task":{"type":"string"},"readonly":{"type":"boolean","description":"Default true (read-only research)"}},"required":["task"]}}}',
+    '{"type":"function","function":{"name":"ask_user","description":"Ask the user interactive multiple-choice questions with clickable options instead of listing numbered options in prose.","parameters":{"type":"object","properties":{"questions":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"question":{"type":"string"},"header":{"type":"string"},"options":{"type":"array","items":{"type":"object","properties":{"label":{"type":"string"},"description":{"type":"string"}},"required":["label"]}},"multi_select":{"type":"boolean"}},"required":["id","question"]}}},"required":["questions"]}}}',
   ].join(',') +
   ']';
 

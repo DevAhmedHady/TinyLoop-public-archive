@@ -22,7 +22,7 @@ import { ChunkTranslator, configFor, PREFIX_SHA256, UnsupportedRouteError } from
 import { parsePlanCommand } from '../src/plan.ts'
 
 /** TinyLoop's prefix hash, pinned: a change here is a TinyLoop release event. */
-const CLI_PREFIX = 'b86f1d3f78cf97ab5257438ff386d7e0936e216393ab6ea79c192ea5160ce220'
+const CLI_PREFIX = '60a8f428ae842f3fa26176d7a29e5919b262245299912123e6425d87873c2914'
 
 interface Reply { content?: string; toolCalls?: { id: string; name: string; arguments: string }[] }
 
@@ -136,9 +136,9 @@ describe('agent-tinyloop', () => {
     expect(srv.bodies).toHaveLength(2)
     const first = JSON.parse(srv.bodies[0]!) as { model: string; messages: { role: string; content: string }[]; tools: unknown[] }
     expect(first.model).toBe('Qwen4-35B-A3B')
-    expect(first.tools).toHaveLength(6)
+    expect(first.tools).toHaveLength(11)
     expect(first.messages[0]!.role).toBe('system')
-    expect(first.messages[1]).toEqual({ role: 'user', content: 'What does a.txt say?' })
+    expect(first.messages[1]).toEqual({ role: 'user', content: expect.stringContaining('What does a.txt say?') })
     // Append-only: the second request extends the first byte for byte.
     expect(srv.bodies[1]!.startsWith(srv.bodies[0]!.slice(0, -2))).toBe(true)
     expect(srv.auth[0]).toBeUndefined()

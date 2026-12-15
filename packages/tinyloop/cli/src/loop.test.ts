@@ -57,7 +57,7 @@ test('at most 4 calls run per turn; unknown tools and bad JSON get errors', asyn
   const results = msgs(1).filter((m) => m.role === 'tool').map((m) => m.content ?? '');
   assert.equal(results.length, 5);
   assert.match(results[0]!, /a\.txt/);
-  assert.match(results[1]!, /unknown tool "nope"; valid tools: read, write, edit, grep, glob, shell/);
+  assert.match(results[1]!, /unknown tool "nope"; valid tools: read, write, edit, grep, glob, shell, list, fetch, todo, subagent, ask_user/);
   assert.match(results[2]!, /Expected read\(path, offset\?, limit\?\)/);
   assert.equal(results[3], '1\tx', 'trailing comma repaired');
   assert.match(results[4]!, /at most 4 tool calls per turn/);
@@ -176,9 +176,89 @@ test('auto-compacts conversation when context approaches token budget', async ()
   assert.equal(s.finalText, 'All files checked.');
   assert.equal(notes.length, 1);
   assert.match(notes[0]!, /Auto-compacted conversation/);
-  // Body index 4 is the post-compaction request: only system + 1 compacted user message.
+  // Body index 4 is the post-compaction request: system + compacted summary + verbatim recent tail.
   const postCompact = (JSON.parse(srv.bodies[4]!) as { messages: { role: string; content: string }[] }).messages;
-  assert.equal(postCompact.length, 2);
-  assert.match(postCompact[1]!.content, /\[Auto-compacted conversation summary\]/);
+  assert.ok(postCompact.length >= 2 && postCompact.length < 8, `expected compacted messages, got ${postCompact.length}`);
+  assert.match(postCompact[1]!.content, /\[Auto-compacted/);
   assert.match(postCompact[1]!.content, /Summary: read a\.txt, b\.txt and c\.txt/);
+});
+
+test('auto-compacts and retries on server context-length overflow error', async () => {
+  const script: ScriptedTurn[] = [
+    { toolCalls: [{ name: 'read', arguments: '{"path":"a.txt"}', id: 'c1' }], usage: { prompt_tokens: 4000, completion_tokens: 40 } },
+    // Simulated local-server overflow error on the next request
+    { status: 400, content: JSON.stringify({ error: { message: 'prompt exceeds maximum context length (8192)' } }) },
+    // Compaction summary reply
+    { content: '## Goal\nCheck a.txt\n## Next Steps\nAnswer user.', usage: { prompt_tokens: 1200, completion_tokens: 30 } },
+    // Retried request succeeds
+    { content: 'Recovered after overflow.', usage: { prompt_tokens: 900, completion_tokens: 20 } },
+  ];
+  const srv = await startFakeServer(script);
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'hello\n');
+  const notes: string[] = [];
+  const s = createSession({ config: testConfig({ baseUrl: srv.url }), workdir: dir, runDir: path.join(dir, '.tinyloop', 'r'), transcriptFile: null });
+  await runTurns(s, 'check a.txt', { ...limits, contextWindow: 8192 }, undefined, { onNote: (n) => notes.push(n) });
+  await srv.close();
+  assert.equal(s.result, 'final');
+  assert.equal(s.finalText, 'Recovered after overflow.');
+  assert.equal(notes.length, 1);
+  assert.match(notes[0]!, /Auto-compacted conversation/);
+});
+
+test('plan and ask modes block mutating tools while allowing read, list and todo', async () => {
+  const srv = await startFakeServer([
+    {
+      toolCalls: [
+        { name: 'list', arguments: '{}', id: 'c1' },
+        { name: 'todo', arguments: '{"items":[{"title":"Inspect","status":"done"}]}', id: 'c2' },
+        { name: 'write', arguments: '{"path":"x.txt","content":"no"}', id: 'c3' },
+        { name: 'shell', arguments: '{"command":"echo hi"}', id: 'c4' },
+      ],
+    },
+    { content: 'Answered read-only.' },
+  ]);
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'hello\n');
+  const s = createSession({
+    config: testConfig({ baseUrl: srv.url }),
+    workdir: dir,
+    runDir: path.join(dir, '.tinyloop', 'r'),
+    transcriptFile: null,
+    mode: 'ask',
+  });
+  await runTurns(s, 'what is here?', limits);
+  await srv.close();
+  assert.equal(s.result, 'final');
+  const m = (JSON.parse(srv.bodies[1]!) as { messages: { role: string; content: string }[] }).messages;
+  const toolMsgs = m.filter((x) => x.role === 'tool').map((x) => x.content);
+  assert.match(toolMsgs[0]!, /a\.txt/);
+  assert.match(toolMsgs[1]!, /Checklist \(1\/1 done\)/);
+  assert.match(toolMsgs[2]!, /Ask mode is read-only/);
+  assert.match(toolMsgs[3]!, /Ask mode is read-only/);
+});
+
+test('subagent tool is optional and delegates to an isolated child session when enabled', async () => {
+  const srv = await startFakeServer([
+    // Parent calls subagent
+    { toolCalls: [{ name: 'subagent', arguments: '{"task":"summarize a.txt"}', id: 'c1' }] },
+    // Child session reads and answers
+    { content: 'Child found: a.txt says hello.' },
+    // Parent uses child summary to answer
+    { content: 'Done using sub-agent.' },
+  ]);
+  const dir = tmpDir();
+  const s = createSession({
+    config: testConfig({ baseUrl: srv.url }),
+    workdir: dir,
+    runDir: path.join(dir, '.tinyloop', 'r'),
+    transcriptFile: null,
+    subagents: true,
+  });
+  await runTurns(s, 'check via subagent', limits);
+  await srv.close();
+  assert.equal(s.result, 'final');
+  assert.equal(s.finalText, 'Done using sub-agent.');
+  const parentTurn2 = (JSON.parse(srv.bodies[2]!) as { messages: { role: string; content: string }[] }).messages;
+  assert.equal(parentTurn2.at(-1)?.content, 'Child found: a.txt says hello.');
 });

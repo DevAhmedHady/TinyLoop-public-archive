@@ -15,7 +15,7 @@ import { git } from 'tinyloop/src/executor/git.ts'
 import { DEFAULTS as PLAN_DEFAULTS, loadPlan } from 'tinyloop/src/executor/plan.ts'
 import { prefixFor, TOOL_NAMES, toolsJsonFor } from 'tinyloop/src/prefix.ts'
 import { DEFAULT_RULES } from 'tinyloop/src/tools/policy.ts'
-import type { Limits } from 'tinyloop/src/loop.ts'
+import type { ChatMode, Limits } from 'tinyloop/src/loop.ts'
 import { isLocal } from './connection.ts'
 
 /** Git facts of one folder. */
@@ -71,7 +71,10 @@ export interface RouteTest {
   readonly error: string | null
 }
 
-/** User-saved overrides for blocked shell commands and thinking (`<dataDir>/policy.json`). */
+/** Where session task checkpoints render: inline above the composer or in the right sidebar. */
+export type TodoPlacement = 'inline' | 'sidebar'
+
+/** User-saved overrides for blocked shell commands, thinking, mode, and sub-agents (`<dataDir>/policy.json`). */
 export interface BlockedPolicy {
   /** Built-in rule names disabled by the user. */
   readonly disabled: readonly string[]
@@ -79,6 +82,14 @@ export interface BlockedPolicy {
   readonly extra: readonly string[]
   /** User-selected thinking toggle, when explicitly set from the UI. */
   readonly thinking?: 'on' | 'off'
+  /** Active chat mode (`agent`, `plan`, or `ask`). */
+  readonly mode?: ChatMode
+  /** Whether the optional `subagent` delegation tool is enabled. */
+  readonly subagents?: boolean
+  /** Whether auto-compaction at 80% token budget is enabled (defaults to true). */
+  readonly autoCompact?: boolean
+  /** Where session task checkpoints appear (`inline` or `sidebar`). */
+  readonly todoPlacement?: TodoPlacement
 }
 
 /** Editable view of the blocked-command policy shown in Settings. */
@@ -94,6 +105,10 @@ export interface EngineInfo {
   readonly shell: string
   readonly thinking: 'off' | 'on'
   readonly thinkingField: string
+  readonly mode: ChatMode
+  readonly subagents: boolean
+  readonly autoCompact: boolean
+  readonly todoPlacement: TodoPlacement
   readonly configSource: string
   readonly tools: readonly { readonly name: string; readonly description: string }[]
   readonly blocked: readonly string[]
@@ -133,11 +148,31 @@ export class Desk {
     const file = this.dataDir === undefined ? null : join(this.dataDir, 'policy.json')
     if (file === null || !existsSync(file)) return { disabled: [], extra: [] }
     try {
-      const raw = JSON.parse(readFileSync(file, 'utf8')) as { disabled?: unknown; extra?: unknown; thinking?: unknown }
+      const raw = JSON.parse(readFileSync(file, 'utf8')) as {
+        disabled?: unknown
+        extra?: unknown
+        thinking?: unknown
+        mode?: unknown
+        subagents?: unknown
+        autoCompact?: unknown
+        todoPlacement?: unknown
+      }
       const disabled = Array.isArray(raw.disabled) ? raw.disabled.filter((item): item is string => typeof item === 'string') : []
       const extra = Array.isArray(raw.extra) ? raw.extra.filter((item): item is string => typeof item === 'string') : []
       const thinking = raw.thinking === 'on' || raw.thinking === 'off' ? raw.thinking : undefined
-      this.policyCache = { disabled, extra, ...thinking === undefined ? {} : { thinking } }
+      const mode = raw.mode === 'agent' || raw.mode === 'plan' || raw.mode === 'ask' ? raw.mode : undefined
+      const subagents = typeof raw.subagents === 'boolean' ? raw.subagents : undefined
+      const autoCompact = typeof raw.autoCompact === 'boolean' ? raw.autoCompact : undefined
+      const todoPlacement = raw.todoPlacement === 'inline' || raw.todoPlacement === 'sidebar' ? raw.todoPlacement : undefined
+      this.policyCache = {
+        disabled,
+        extra,
+        ...thinking === undefined ? {} : { thinking },
+        ...mode === undefined ? {} : { mode },
+        ...subagents === undefined ? {} : { subagents },
+        ...autoCompact === undefined ? {} : { autoCompact },
+        ...todoPlacement === undefined ? {} : { todoPlacement },
+      }
       return this.policyCache
     } catch {
       return { disabled: [], extra: [] }
@@ -145,7 +180,7 @@ export class Desk {
   }
 
   /**
-   * Save user overrides for blocked shell commands (preserving the thinking preference).
+   * Save user overrides for blocked shell commands (preserving thinking, mode, and sub-agents).
    * @param next - disabled built-in rule names and extra blocked patterns.
    * @returns the normalized saved policy.
    */
@@ -160,8 +195,21 @@ export class Desk {
         throw new Error(`Invalid pattern "${pattern}": ${error instanceof Error ? error.message : String(error)}`, { cause: error })
       }
     }
-    const thinking = next.thinking ?? this.policy().thinking
-    const saved: BlockedPolicy = { disabled, extra, ...thinking === undefined ? {} : { thinking } }
+    const prev = this.policy()
+    const thinking = next.thinking ?? prev.thinking
+    const mode = next.mode ?? prev.mode
+    const subagents = next.subagents ?? prev.subagents
+    const autoCompact = next.autoCompact ?? prev.autoCompact
+    const todoPlacement = next.todoPlacement ?? prev.todoPlacement
+    const saved: BlockedPolicy = {
+      disabled,
+      extra,
+      ...thinking === undefined ? {} : { thinking },
+      ...mode === undefined ? {} : { mode },
+      ...subagents === undefined ? {} : { subagents },
+      ...autoCompact === undefined ? {} : { autoCompact },
+      ...todoPlacement === undefined ? {} : { todoPlacement },
+    }
     this.policyCache = saved
     if (this.dataDir !== undefined) {
       mkdirSync(this.dataDir, { recursive: true })
@@ -177,7 +225,47 @@ export class Desk {
    */
   saveThinking(thinking: 'on' | 'off'): BlockedPolicy {
     const current = this.policy()
-    return this.savePolicy({ disabled: current.disabled, extra: current.extra, thinking })
+    return this.savePolicy({ ...current, thinking })
+  }
+
+  /**
+   * Save the active chat mode (`agent`, `plan`, or `ask`).
+   * @param mode - desired mode.
+   * @returns the updated policy.
+   */
+  saveMode(mode: ChatMode): BlockedPolicy {
+    const current = this.policy()
+    return this.savePolicy({ ...current, mode })
+  }
+
+  /**
+   * Save whether optional sub-agent delegation is enabled in the chat box.
+   * @param subagents - true to enable `subagent`, false to disable.
+   * @returns the updated policy.
+   */
+  saveSubagents(subagents: boolean): BlockedPolicy {
+    const current = this.policy()
+    return this.savePolicy({ ...current, subagents })
+  }
+
+  /**
+   * Save whether automatic context compaction is enabled (`/autocompact`).
+   * @param autoCompact - true to enable auto-compact, false to disable.
+   * @returns the updated policy.
+   */
+  saveAutoCompact(autoCompact: boolean): BlockedPolicy {
+    const current = this.policy()
+    return this.savePolicy({ ...current, autoCompact })
+  }
+
+  /**
+   * Save where session task checkpoints appear (`inline` or `sidebar`).
+   * @param todoPlacement - desired placement.
+   * @returns the updated policy.
+   */
+  saveTodoPlacement(todoPlacement: TodoPlacement): BlockedPolicy {
+    const current = this.policy()
+    return this.savePolicy({ ...current, todoPlacement })
   }
 
   /** Engine hook: a shell call started. */
@@ -380,6 +468,10 @@ export class Desk {
       shell,
       thinking: saved.thinking ?? config.thinking,
       thinkingField: local ? config.thinkingField : 'none',
+      mode: saved.mode ?? 'agent',
+      subagents: saved.subagents ?? false,
+      autoCompact: saved.autoCompact ?? true,
+      todoPlacement: saved.todoPlacement ?? 'inline',
       configSource,
       tools,
       blocked: [...builtIn.filter(rule => rule.enabled).map(rule => rule.name), ...extra],
